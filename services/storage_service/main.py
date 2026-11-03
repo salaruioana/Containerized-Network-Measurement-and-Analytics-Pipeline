@@ -184,9 +184,6 @@ class StorageMessage(BaseModel):
                 datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
             )
 
-        # If analysis name provided but analyze flag is false/unset, set analyze=True
-        if data.get("analysis") and not data.get("analyze"):
-            data["analyze"] = True
 
         return data
 

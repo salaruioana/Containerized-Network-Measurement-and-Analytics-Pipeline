@@ -183,7 +183,7 @@ def test_parse_values_alias():
     assert msg.threshold_ms is None
 
 
-def test_parse_analysis_infers_analyze_flag():
+def test_parse_analysis_does_not_infer_analyze_flag():
     payload = {
         "job_id": "job-004",
         "measurement_id": "m-004",
@@ -194,7 +194,23 @@ def test_parse_analysis_infers_analyze_flag():
         "analysis": "latency_summary",
     }
     msg = parse_storage_message(payload)
-    assert msg.analyze is True
+    assert msg.analyze is False
+    assert msg.analysis == "latency_summary"
+
+
+def test_parse_explicit_analyze_false_with_analysis():
+    payload = {
+        "job_id": "job-004",
+        "measurement_id": "m-004",
+        "source_host": "h1",
+        "target_host": "h2",
+        "metric": "latency",
+        "values_ms": [10.0],
+        "analyze": False,
+        "analysis": "latency_summary",
+    }
+    msg = parse_storage_message(payload)
+    assert msg.analyze is False
     assert msg.analysis == "latency_summary"
 
 
