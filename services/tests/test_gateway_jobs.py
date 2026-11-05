@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import fakeredis
 import pika
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -19,7 +20,7 @@ from api_gateway.main import (
 )
 from api_gateway.publisher import PublishError, Publisher
 from api_gateway.service import create_job_and_publish
-from api_gateway.store import JobStoreError
+from api_gateway.store import JobStore, JobStoreError
 
 
 class FakeRedisClient:
@@ -300,3 +301,71 @@ def test_publisher_reconnects_once_after_connection_error(settings, monkeypatch)
     assert second_channel.published[0]["routing_key"] == "measurement.created"
     assert first_channel.confirm_calls == 1
     assert second_channel.confirm_calls == 1
+
+
+# JobStore: the real job writes, through aic_common.redis_state
+
+JOB_ID = "job-1"
+MEASUREMENT_ID = "m-1"
+
+
+@pytest.fixture
+def redis_client():
+    return fakeredis.FakeRedis(decode_responses=True)
+
+
+def test_job_store_creates_a_queued_job(redis_client) -> None:
+    JobStore(redis_client).create_job(JOB_ID, MEASUREMENT_ID)
+
+    assert redis_client.hgetall(f"job:{JOB_ID}") == {
+        "measurement_id": MEASUREMENT_ID,
+        "status": "queued",
+    }
+
+
+def test_job_store_deletes_the_job(redis_client) -> None:
+    store = JobStore(redis_client)
+    store.create_job(JOB_ID, MEASUREMENT_ID)
+
+    store.delete_job(JOB_ID)
+
+    assert not redis_client.exists(f"job:{JOB_ID}")
+
+
+def test_job_store_uses_the_shared_redis_helper(redis_client, monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        "aic_common.redis_state.create_job",
+        lambda client, job_id, measurement_id: calls.append(("create", job_id, measurement_id)),
+    )
+    monkeypatch.setattr(
+        "aic_common.redis_state.delete_job",
+        lambda client, job_id: calls.append(("delete", job_id)),
+    )
+    store = JobStore(redis_client)
+
+    store.create_job(JOB_ID, MEASUREMENT_ID)
+    store.delete_job(JOB_ID)
+
+    assert calls == [("create", JOB_ID, MEASUREMENT_ID), ("delete", JOB_ID)]
+
+
+@pytest.mark.parametrize("method", ["create_job", "delete_job"])
+def test_job_store_redis_error_is_job_store_error(redis_client, monkeypatch, method) -> None:
+    def fail(*args, **kwargs):
+        raise redis.exceptions.ConnectionError("redis down")
+
+    monkeypatch.setattr(redis_client, "hset", fail)
+    monkeypatch.setattr(redis_client, "delete", fail)
+    args = (JOB_ID, MEASUREMENT_ID) if method == "create_job" else (JOB_ID,)
+
+    with pytest.raises(JobStoreError):
+        getattr(JobStore(redis_client), method)(*args)
+
+
+@pytest.mark.parametrize("job_id, measurement_id", [("1", MEASUREMENT_ID), (JOB_ID, "1")])
+def test_job_store_rejects_ids_without_prefix(redis_client, job_id, measurement_id) -> None:
+    with pytest.raises(JobStoreError):
+        JobStore(redis_client).create_job(job_id, measurement_id)
+
+    assert redis_client.keys("*") == []

@@ -1,18 +1,16 @@
-"""Redis-backed job storage for the API gateway."""
+"""Job records of the API gateway, written through the shared aic_common.redis_state helper.
+
+The gateway writes only two things to Redis: a new job (status queued) and,
+if publishing fails, the deletion of that job again.
+"""
 
 from __future__ import annotations
 
-import logging
-from typing import Any
-
 import redis
 
-from aic_common.contract import JobStatus
+from aic_common import redis_state
 
 from api_gateway.config import Settings
-
-
-logger = logging.getLogger("api-gateway")
 
 
 class JobStoreError(Exception):
@@ -20,27 +18,21 @@ class JobStoreError(Exception):
 
 
 class JobStore:
-    """Thin field-operation wrapper around an injected Redis client."""
+    """The gateway's job writes, on an injected Redis client."""
 
     def __init__(self, client: redis.Redis) -> None:
         self.client = client
 
     def create_job(self, job_id: str, measurement_id: str) -> None:
         try:
-            self.client.hset(
-                f"job:{job_id}",
-                mapping={
-                    "measurement_id": measurement_id,
-                    "status": JobStatus.QUEUED.value,
-                },
-            )
-        except redis.exceptions.RedisError as exc:
+            redis_state.create_job(self.client, job_id, measurement_id)
+        except (redis_state.RedisStateError, ValueError) as exc:
             raise JobStoreError(f"Could not create job {job_id}") from exc
 
     def delete_job(self, job_id: str) -> None:
         try:
-            self.client.delete(f"job:{job_id}")
-        except redis.exceptions.RedisError as exc:
+            redis_state.delete_job(self.client, job_id)
+        except (redis_state.RedisStateError, ValueError) as exc:
             raise JobStoreError(f"Could not delete job {job_id}") from exc
 
 
