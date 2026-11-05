@@ -825,10 +825,42 @@ def test_analysis_is_required_only_for_workflows_b_and_c(fakes) -> None:
     assert_bad_request(client.post("/measurements/m-1/analyze", json={}))
 
 
-def test_invalid_thresholds_are_400() -> None:
-    for threshold in (0, -1):
-        body = {**VALID_MEASUREMENT, "threshold_ms": threshold}
-        assert_bad_request(client.post("/measurements", json=body))
+@pytest.mark.parametrize("threshold", [0, -1, 25.5, 0.5, "30", True])
+def test_invalid_thresholds_are_400(fakes, threshold) -> None:
+    store, publisher = fakes
+    body = {**VALID_ANALYZE, "threshold_ms": threshold}
+
+    assert_bad_request(client.post("/measurements", json=body))
+    assert_bad_request(client.post("/measurements/analyze", json=body))
+    assert store.jobs == {}
+    assert publisher.published == []
+
+
+@pytest.mark.parametrize("threshold", [25.5, 0.5])
+def test_workflow_c_fractional_threshold_is_400(stored, threshold) -> None:
+    store, publisher = stored
+    body = {"analysis": "latency_summary", "threshold_ms": threshold}
+
+    assert_bad_request(client.post(f"/measurements/{STORED_ID}/analyze", json=body))
+    assert store.jobs == {}
+    assert publisher.published == []
+
+
+def test_whole_number_float_threshold_is_sent_as_int(stored) -> None:
+    _, publisher = stored
+    body = {**VALID_ANALYZE, "threshold_ms": 30.0}
+
+    assert_accepted(client.post("/measurements/analyze", json=body))
+    assert_accepted(
+        client.post(
+            f"/measurements/{STORED_ID}/analyze",
+            json={"analysis": "latency_summary", "threshold_ms": 25.0},
+        )
+    )
+
+    thresholds = [message["threshold_ms"] for _, message in publisher.published]
+    assert thresholds == [30, 25]
+    assert all(type(value) is int for value in thresholds)
 
 
 def test_invalid_packet_counts_are_400() -> None:
