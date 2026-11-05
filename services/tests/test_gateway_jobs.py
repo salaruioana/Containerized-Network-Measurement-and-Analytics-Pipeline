@@ -8,6 +8,7 @@ import pika
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 import pytest
+import redis
 
 from api_gateway.config import Settings
 from api_gateway.main import (
@@ -21,11 +22,38 @@ from api_gateway.service import create_job_and_publish
 from api_gateway.store import JobStoreError
 
 
+class FakeRedisClient:
+    """Read-only Redis: answers EXISTS and HGETALL from `hashes`.
+
+    It has no write methods, so a write by the gateway fails the test. `calls`
+    records every (command, key); `fail` simulates Redis being down.
+    """
+
+    def __init__(self) -> None:
+        self.hashes: dict[str, dict[str, str]] = {}
+        self.calls: list[tuple[str, str]] = []
+        self.fail = False
+
+    def _call(self, command: str, key: str) -> None:
+        self.calls.append((command, key))
+        if self.fail:
+            raise redis.exceptions.ConnectionError("redis down")
+
+    def exists(self, key: str) -> int:
+        self._call("exists", key)
+        return int(key in self.hashes)
+
+    def hgetall(self, key: str) -> dict[str, str]:
+        self._call("hgetall", key)
+        return dict(self.hashes.get(key, {}))
+
+
 class FakeJobStore:
     def __init__(self) -> None:
         self.jobs: dict[str, dict[str, str]] = {}
         self.fail_create = False
         self.fail_delete = False
+        self.client = FakeRedisClient()
 
     def create_job(self, job_id: str, measurement_id: str) -> None:
         if self.fail_create:
