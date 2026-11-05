@@ -1,7 +1,7 @@
 """Request models validating gateway input before any job is created.
 
 Invalid requests therefore never reach Redis or RabbitMQ. Validation limits
-are named below; the shared interface is documented in docs/INTERFACES.md.
+are named below; the shared interface is documented in documentation/INTERFACES.md.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ class MeasurementIn(BaseModel):
     packets_sent: int | None = None
     packets_received: int | None = None
     analysis: str | None = None
-    threshold_ms: int | float | None = None
+    threshold_ms: int | None = None
 
     @field_validator("source_host", "target_host", mode="before")
     @classmethod
