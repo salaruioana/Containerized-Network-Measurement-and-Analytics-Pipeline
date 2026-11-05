@@ -1,7 +1,7 @@
 """Request models validating gateway input before any job is created.
 
 Invalid requests therefore never reach Redis or RabbitMQ. Validation limits
-are named below; the shared interface is documented in docs/INTERFACES.md.
+are named below; the shared interface is documented in documentation/INTERFACES.md.
 """
 
 from __future__ import annotations
@@ -42,6 +42,26 @@ def _normalize_timestamp(value: Any) -> str:
     return normalized.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def _validate_threshold(value: Any) -> int | None:
+    """Accept a positive whole number of milliseconds.
+
+    The shared AnalyticsResult types threshold_ms as int, so a fractional
+    threshold would pass here and fail later as failed_analysis. JSON has no
+    integer type, so 30.0 is accepted and sent on as 30.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("threshold_ms must be a number")
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            raise ValueError("threshold_ms must be a whole number")
+        value = int(value)
+    if value <= 0:
+        raise ValueError("threshold_ms must be positive")
+    return value
+
+
 class MeasurementIn(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -60,7 +80,7 @@ class MeasurementIn(BaseModel):
     packets_sent: int | None = None
     packets_received: int | None = None
     analysis: str | None = None
-    threshold_ms: int | float | None = None
+    threshold_ms: int | None = None
 
     @field_validator("source_host", "target_host", mode="before")
     @classmethod
@@ -124,14 +144,8 @@ class MeasurementIn(BaseModel):
 
     @field_validator("threshold_ms", mode="before")
     @classmethod
-    def validate_threshold(cls, value: Any) -> int | float | None:
-        if value is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("threshold_ms must be a number")
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError("threshold_ms must be finite and positive")
-        return value
+    def validate_threshold(cls, value: Any) -> int | None:
+        return _validate_threshold(value)
 
     def model_post_init(self, __context: Any) -> None:
         if self.timestamp is None:
@@ -152,7 +166,7 @@ class AnalyzeStoredIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     analysis: str
-    threshold_ms: int | float | None = None
+    threshold_ms: int | None = None
 
     @field_validator("analysis", mode="before")
     @classmethod
@@ -163,11 +177,5 @@ class AnalyzeStoredIn(BaseModel):
 
     @field_validator("threshold_ms", mode="before")
     @classmethod
-    def validate_threshold(cls, value: Any) -> int | float | None:
-        if value is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("threshold_ms must be a number")
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError("threshold_ms must be finite and positive")
-        return value
+    def validate_threshold(cls, value: Any) -> int | None:
+        return _validate_threshold(value)
