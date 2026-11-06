@@ -1,0 +1,14 @@
+# Short simulator run for the evidence: 2 rounds over 3 links, store and analyze.
+# The API URL comes from --api.
+api: http://localhost:8080
+host_header: ""
+rounds: 2
+interval_s: 1
+samples: 10
+latency_ms:
+  min: 5
+  max: 40
+hosts:
+  h1: [h2, h3]
+  h2: [h3]
+analyze: true

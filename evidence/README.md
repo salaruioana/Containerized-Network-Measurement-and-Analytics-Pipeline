@@ -1,48 +1,49 @@
 # Evidence checklist
 
-Every file starts with the command that produced it, e.g.
-`{ echo '$ docker compose ps'; docker compose ps; } > evidence/compose/ps.txt`.
-Screenshots go next to the text files as `.png`.
+Every text file lists each command as `$ <command>`, followed by its output; lines starting
+with `#` say what the reader should expect. Most files are produced by
+`scripts/collect_evidence.sh <section>` (see the README); the request bodies it sends are in
+`requests/`. Screenshots go next to the text files as `.png`.
 
-## API behavior and workflows (Compose)
+Tick a row only after reading the file and checking that the output shows what the row claims.
 
-| Done | Evidence | How | File | Owner |
+## Required API behavior (Compose)
+
+| Done | Requirement | File | Section | Owner |
 |---|---|---|---|---|
-| [ ] | Workflow A: submit, poll job, get measurement | `curl` / Bruno | `api/workflow-a.txt` | Yaron, Sebastian |
-| [ ] | Workflow B: `queued → stored → analyzed → completed` | `curl`, poll `GET /jobs/{id}` | `api/workflow-b.txt` | Attila, Ioana |
-| [ ] | Workflow C on a stored measurement | `curl` | `api/workflow-c.txt` | Attila, Ioana |
-| [ ] | Report as JSON and as CSV | `curl /reports/{id}` and `?format=csv` | `api/report.txt` | Yaron |
-| [ ] | 400, 404, 503 (stop RabbitMQ, POST, no `job:*` left) | `curl -i` | `api/errors.txt` | Yaron |
-| [ ] | Request from the ping script | `make simulate` | `api/simulator.txt` | Oliver |
-| [ ] | Duplicate delivery: same `report_id`, one object | Workflow C twice + `make buckets` | `api/duplicates.txt` | Ioana |
+| [ ] | Workflow A: `202 queued` at once, then `completed`, metadata retrievable | `api/workflow-a.txt` | `api` | Yaron, Sebastian |
+| [ ] | Workflow B: avg 17.4, min 9, max 45, anomaly, `critical` | `api/workflow-b.txt` | `api` | Attila, Ioana |
+| [ ] | Workflow C on a stored measurement: avg 12.2, min 10, max 15, `nominal` | `api/workflow-c.txt` | `api` | Attila, Ioana |
+| [ ] | Statuses `queued → stored → analyzed → completed`, queue lengths in between | `drills/stages.txt` | `drills` | Oliver |
+| [ ] | Report as JSON and as CSV (`text/csv`, one header and one data row) | `api/report.txt` | `api` | Yaron |
+| [ ] | 400, 404, and 503 with RabbitMQ stopped (job count unchanged) | `api/errors.txt` | `api`, `drills` | Yaron |
+| [ ] | Second analysis: same `report_id`, one object, report names the latest job | `api/duplicates.txt` | `api` | Ioana |
+| [ ] | Redelivery after a crash before the ack: one object, job completed once | `drills/redelivery.txt` | `drills` | Sebastian |
+| [ ] | `failed_measurement_storage`, `failed_analysis`, `failed_report_storage` | `drills/failed-*.txt` | `drills` | Sebastian, Attila, Ioana |
+| [ ] | Request from the template's ping script | `api/simulator.txt` | `api` | Oliver |
 
 ## Infrastructure (Compose)
 
-| Done | Evidence | How | File | Owner |
+| Done | Requirement | File | Section | Owner |
 |---|---|---|---|---|
-| [ ] | Stack starts with one command | `docker compose up --build`, `docker compose ps` | `compose/up.txt`, `compose/ps.txt` | Oliver |
-| [ ] | Messages pass through RabbitMQ | management UI (`make up-dev`, `localhost:15672`), consumer logs | `rabbitmq/*.png`, `rabbitmq/logs.txt` | Ioana |
-| [ ] | Raw measurement and report in Garage, no CSV in `reports` | `make buckets`, downloaded objects | `storage/buckets.txt` | Sebastian, Ioana |
-| [ ] | Job and measurement state in Redis, no analysis copy | `redis-cli KEYS "job:*"`, `HGETALL job:<id>`, `HGETALL meas:<id>` | `redis/state.txt` | Oliver |
-| [ ] | Durability: job survives a Redis restart and `down`/`up` | see below | `redis/durability.txt` | Oliver |
-
-Durability:
-
-```bash
-curl -s -XPOST localhost:8080/measurements -H 'Content-Type: application/json' \
-  -d '{"source_host":"h1","target_host":"h2","metric":"latency","values_ms":[10,11,12]}'
-docker compose restart redis && curl -s localhost:8080/jobs/<job_id>
-docker compose down && docker compose up -d && curl -s localhost:8080/jobs/<job_id>
-curl -s localhost:8080/measurements/<measurement_id>
-```
+| [ ] | Stack starts with one command; four images, one per service | `compose/up.txt`, `compose/ps.txt` | `up` | Oliver |
+| [ ] | Named volumes for Redis, Garage and RabbitMQ | `compose/volumes.txt` | `state` | Oliver |
+| [ ] | Messages pass through RabbitMQ: queues, consumers, one job in all logs | `rabbitmq/queues.txt`, `rabbitmq/one-job-through-all-services.txt` | `state` | Ioana |
+| [ ] | RabbitMQ management UI (queues with message rates) | `rabbitmq/management-ui.png` | manual, `make up-dev` | Ioana |
+| [ ] | Raw measurement and report in Garage, no CSV in `reports` | `storage/buckets.txt`, `storage/raw-measurement.txt`, `storage/report-object.txt` | `state` | Sebastian, Ioana |
+| [ ] | Job and measurement state in Redis, append-only, no analysis copy in the job | `redis/state.txt` | `state` | Oliver |
+| [ ] | Durability: job, measurement and report survive a Redis restart and `down`/`up` | `redis/durability.txt` | `drills` | Oliver |
+| [ ] | Two analytics replicas share the work | `compose/replicas.txt` | `drills` | Attila |
+| [ ] | Unit tests and end-to-end tests pass | `tests/unit.txt`, `tests/e2e.txt` | `tests` | everyone |
 
 ## Kubernetes
 
-| Done | Evidence | How | File | Owner |
+| Done | Requirement | File | Section | Owner |
 |---|---|---|---|---|
-| [ ] | Deploy | `kubectl apply -f k8s/manifests/` | `k8s/apply.txt` | Oliver |
-| [ ] | Pods, deployments, services, PVCs (2 replicas visible) | `kubectl get pods,deployments,services,pvc,jobs -n aic` | `k8s/get.txt` | Oliver |
-| [ ] | Gateway reachable | `kubectl port-forward ...` + `curl /health` | `k8s/health.txt` | Oliver |
-| [ ] | End-to-end Workflow B on the cluster | `curl` via port-forward | `k8s/workflow-b.txt` | Oliver |
-| [ ] | Work spread over replicas | `kubectl logs -n aic -l app=analytics-service --prefix` | `k8s/replica-logs.txt` | Oliver |
-| [ ] | Ping script against the cluster | `make simulate API=http://127.0.0.1:18080` | `k8s/simulator.txt` | Oliver |
+| [ ] | Deploy | `k8s/apply.txt` | `k8s-apply` | Oliver |
+| [ ] | Pods, deployments, services, PVCs; 2 replicas; `Recreate` for the stateful ones | `k8s/get.txt` | `k8s` | Oliver |
+| [ ] | Gateway reachable via port-forward and NodePort | `k8s/health.txt` | `k8s` | Oliver |
+| [ ] | Workflow B end to end on the cluster | `k8s/workflow-b.txt` | `k8s` | Oliver |
+| [ ] | Ping script against the cluster | `k8s/simulator.txt` | `k8s` | Oliver |
+| [ ] | Both replicas of gateway and analytics take work; consumer logs | `k8s/replica-logs.txt` | `k8s` | Oliver |
+| [ ] | Pods and PVCs in the dashboard or `kubectl` (optional screenshot) | `k8s/*.png` | manual | Oliver |

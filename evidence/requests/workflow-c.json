@@ -1,0 +1,4 @@
+{
+  "analysis": "latency_summary",
+  "threshold_ms": 25
+}
