@@ -4,6 +4,14 @@ Four Python services (API gateway, storage, QoS analytics, report) connected by 
 job state in Redis and raw measurements and reports in Garage (S3). The fixed interface is in
 [`CONTRACT.md`](CONTRACT.md), the architecture in [`documentation`](documentation/ARCHITECTURE.md).
 
+| Document | Content |
+|---|---|
+| [`report.pdf`](report.pdf) | The report: system, decisions, tests and evidence (max. 10 pages) |
+| [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md) | Components, message flow, who writes which state |
+| [`documentation/INTERFACES.md`](documentation/INTERFACES.md) | Our design: validation, messages, Redis keys, object keys, ack rules |
+| [`evidence/`](evidence/README.md) | Command outputs and screenshots behind the report, with a checklist |
+| [`documentation/AI_USAGE.md`](documentation/AI_USAGE.md) | How we used AI in this exercise |
+
 ## Run with Docker Compose
 
 ```bash
@@ -19,7 +27,7 @@ curl -s localhost:8080/health
 | `rabbitmq` | message broker | internal |
 | `redis` | job state and measurement metadata, append-only | internal |
 | `garage` | S3 object store, single-node mode, imports the S3 key from `.env` | internal |
-| `garage-init` | one-shot: creates the buckets `measurements`, `reports`, `errors` | none |
+| `garage-init` | one-shot: creates the buckets `measurements`, `reports` and `errors` (reserved, unused) | none |
 
 - Redis, Garage and RabbitMQ use named volumes. `docker compose down` keeps all data;
   `docker compose down -v` (`make reset`) deletes it.
@@ -58,10 +66,16 @@ empty; the services declare the queues they use.
 ## Tests
 
 ```bash
-cd services && pytest                                   # unit tests (make test)
-cd tests && API_BASE_URL=http://localhost:8080 pytest   # public API tests (make test-api)
+cd services && pytest                                   # unit tests, no stack needed (make test)
+cd tests && API_BASE_URL=http://localhost:8080 pytest   # end-to-end tests against the stack (make test-api)
 python3 scripts/measurement_simulator.py                # ping simulator (make simulate)
 ```
+
+- `services/tests/`: unit tests per service with fakes (`fakeredis`, `moto`, mocked channels).
+- `tests/test_health_and_workflow_a.py`: the public suite from the template.
+- `tests/test_workflows.py`: Workflows B and C with the assignment's numbers, report as JSON and
+  CSV, a second analysis of the same measurement, Workflow A with analysis fields, 400 and 404.
+  Install the test dependencies first: `pip install -r tests/requirements.txt`.
 
 Manual requests: open `bruno/` as a Bruno collection.
 
@@ -92,4 +106,25 @@ of `<`, e.g. `Get-Content scripts/list_buckets.py | kubectl exec -i -n aic deplo
 
 ## Evidence
 
-The checklist for the report is in [`evidence/README.md`](evidence/README.md).
+The checklist for the report is in [`evidence/README.md`](evidence/README.md). Most files are
+produced by `scripts/collect_evidence.sh` (bash: Linux, macOS, WSL or Git Bash), which writes
+each command followed by its output:
+
+```bash
+make reset                                       # start from empty volumes
+bash scripts/collect_evidence.sh compose         # up, api, state, drills (stops and starts containers)
+bash scripts/collect_evidence.sh tests           # unit and end-to-end test runs
+bash scripts/collect_evidence.sh k8s-apply       # after `make k8s-images`
+bash scripts/collect_evidence.sh k8s             # with `make k8s-forward` running in another terminal
+```
+
+## Contributing
+
+- One branch per issue; a merge request into `main` with at least one reviewer, ideally the
+  owner of the neighbouring service. The description contains `Closes #<issue>`.
+- Unit tests live in `services/tests/` and must pass (`cd services && pytest`); end-to-end tests
+  live in `tests/` and run against a running stack.
+- Shared names (queues, buckets, statuses, id prefixes) come from `aic_common.contract`; shared
+  formats are documented in `documentation/INTERFACES.md` and changed there first.
+- Blockers are reported as a comment on the issue and in the group chat.
+- Line endings are LF for every text file (`.gitattributes`); shell scripts would not run with CRLF.
