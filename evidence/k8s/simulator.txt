@@ -1,0 +1,10 @@
+$ python scripts/measurement_simulator.py --config evidence/requests/simulator.yaml --api http://127.0.0.1:18080
+[1/2] http://127.0.0.1:18080
+  h1 -> h2: HTTP 202 job_id=job-ca9cd88fc7c748daa636764ca2c9be24 measurement_id=m-c0b5071e02364ba8a07d093da6266ec6
+  h1 -> h3: HTTP 202 job_id=job-3aa5bc1c29b444f48ecfdb85aab95c88 measurement_id=m-106eb64112df452ebf246488bf18460b
+  h2 -> h3: HTTP 202 job_id=job-bb56024fe11e456aa78c3bb108f4734e measurement_id=m-937ae5e8373e4cd5be0cb6bd2b87fb0a
+[2/2] http://127.0.0.1:18080
+  h1 -> h2: HTTP 202 job_id=job-8fed8e920c62437baa1d5aba043d0a49 measurement_id=m-28162764aae7429fafa24ef3d6b05c29
+  h1 -> h3: HTTP 202 job_id=job-e3dd80d160b74cfabead973cf1d95cf5 measurement_id=m-9cee3c4c00d34711bfa13890102a1429
+  h2 -> h3: HTTP 202 job_id=job-077f1fd372254bb48d87ce91d60e9d00 measurement_id=m-333beeb4513e47be926e7bb86f66636b
+

@@ -1,0 +1,35 @@
+$ kubectl apply -f k8s/manifests/
+namespace/aic created
+configmap/pipeline-config created
+configmap/garage-config created
+secret/pipeline-secrets created
+secret/garage-secrets created
+persistentvolumeclaim/garage-meta created
+persistentvolumeclaim/garage-data created
+deployment.apps/garage created
+service/garage created
+job.batch/garage-init created
+persistentvolumeclaim/redis-data created
+deployment.apps/redis created
+service/redis created
+persistentvolumeclaim/rabbitmq-data created
+deployment.apps/rabbitmq created
+service/rabbitmq created
+deployment.apps/api-gateway created
+service/api-gateway created
+deployment.apps/storage-service created
+deployment.apps/analytics-service created
+deployment.apps/report-service created
+
+$ kubectl wait -n aic --for=condition=complete job/garage-init --timeout=180s
+job.batch/garage-init condition met
+
+$ kubectl wait -n aic --for=condition=available deployment --all --timeout=300s
+deployment.apps/analytics-service condition met
+deployment.apps/api-gateway condition met
+deployment.apps/garage condition met
+deployment.apps/rabbitmq condition met
+deployment.apps/redis condition met
+deployment.apps/report-service condition met
+deployment.apps/storage-service condition met
+

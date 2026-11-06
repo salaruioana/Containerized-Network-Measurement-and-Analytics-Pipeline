@@ -1,0 +1,7 @@
+# Workflow B end to end on the cluster, through the port-forward.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://127.0.0.1:18080/measurements/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-b.json
+{"job_id":"job-44bb9187bf564bd1ba70dc385186b346","measurement_id":"m-4e2c2eb5c8bc4d86b96537a5f125bb28","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://127.0.0.1:18080/jobs/job-44bb9187bf564bd1ba70dc385186b346'
+{"job_id":"job-44bb9187bf564bd1ba70dc385186b346","measurement_id":"m-4e2c2eb5c8bc4d86b96537a5f125bb28","status":"completed","report_id":"r-4e2c2eb5c8bc4d86b96537a5f125bb28","result":{"measurement_id":"m-4e2c2eb5c8bc4d86b96537a5f125bb28","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200

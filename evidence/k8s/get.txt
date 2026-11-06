@@ -1,0 +1,47 @@
+$ kubectl get pods,deployments,services,pvc,jobs -n aic -o wide
+NAME                                     READY   STATUS      RESTARTS      AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+pod/analytics-service-6f58ffc4b5-7j8dv   1/1     Running     0             83s   10.244.0.11   minikube   <none>           <none>
+pod/analytics-service-6f58ffc4b5-cxqmm   1/1     Running     0             83s   10.244.0.12   minikube   <none>           <none>
+pod/api-gateway-77c5c7c47d-fw4lc         1/1     Running     0             85s   10.244.0.8    minikube   <none>           <none>
+pod/api-gateway-77c5c7c47d-xrl2w         1/1     Running     0             85s   10.244.0.7    minikube   <none>           <none>
+pod/garage-8654754cfb-qhtq5              1/1     Running     0             86s   10.244.0.3    minikube   <none>           <none>
+pod/garage-init-6sr9g                    0/1     Completed   0             86s   10.244.0.4    minikube   <none>           <none>
+pod/rabbitmq-7475fbc66d-k8fxk            1/1     Running     1 (44s ago)   85s   10.244.0.6    minikube   <none>           <none>
+pod/redis-7696688b9b-4kqdl               1/1     Running     0             86s   10.244.0.5    minikube   <none>           <none>
+pod/report-service-5b6cbd874f-b5x42      1/1     Running     0             83s   10.244.0.10   minikube   <none>           <none>
+pod/storage-service-f99db6478-4lprt      1/1     Running     0             84s   10.244.0.9    minikube   <none>           <none>
+
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS          IMAGES                           SELECTOR
+deployment.apps/analytics-service   2/2     2            2           84s   analytics-service   aic/analytics-service:local      app=analytics-service
+deployment.apps/api-gateway         2/2     2            2           85s   api-gateway         aic/api-gateway:local            app=api-gateway
+deployment.apps/garage              1/1     1            1           86s   garage              dxflrs/garage:v2.4.1             app=garage
+deployment.apps/rabbitmq            1/1     1            1           85s   rabbitmq            rabbitmq:4.3-management-alpine   app=rabbitmq
+deployment.apps/redis               1/1     1            1           86s   redis               redis:8.2-alpine                 app=redis
+deployment.apps/report-service      1/1     1            1           84s   report-service      aic/report-service:local         app=report-service
+deployment.apps/storage-service     1/1     1            1           84s   storage-service     aic/storage-service:local        app=storage-service
+
+NAME                  TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)              AGE   SELECTOR
+service/api-gateway   NodePort    10.100.78.43     <none>        8080:30080/TCP       85s   app=api-gateway
+service/garage        ClusterIP   10.104.43.118    <none>        3900/TCP,3903/TCP    86s   app=garage
+service/rabbitmq      ClusterIP   10.101.46.126    <none>        5672/TCP,15672/TCP   85s   app=rabbitmq
+service/redis         ClusterIP   10.107.134.247   <none>        6379/TCP             86s   app=redis
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/garage-data     Bound    pvc-d25f01d6-ea6b-4c3b-9c36-905676665283   5Gi        RWO            standard       <unset>                 86s   Filesystem
+persistentvolumeclaim/garage-meta     Bound    pvc-c0cc951f-23b3-4368-85c4-eee3e0d42b55   1Gi        RWO            standard       <unset>                 86s   Filesystem
+persistentvolumeclaim/rabbitmq-data   Bound    pvc-956e7627-4e73-4a1a-992b-d9fd2a23bf83   1Gi        RWO            standard       <unset>                 86s   Filesystem
+persistentvolumeclaim/redis-data      Bound    pvc-b7219284-6680-419e-9e3f-3e94ecbba716   1Gi        RWO            standard       <unset>                 86s   Filesystem
+
+NAME                    STATUS     COMPLETIONS   DURATION   AGE   CONTAINERS    IMAGES                  SELECTOR
+job.batch/garage-init   Complete   1/1           20s        86s   garage-init   aic/garage-init:local   batch.kubernetes.io/controller-uid=d5bd393e-908c-4731-98a8-966d4596ec1c
+
+$ kubectl get deployments -n aic -o custom-columns=NAME:.metadata.name,REPLICAS:.spec.replicas,STRATEGY:.spec.strategy.type
+NAME                REPLICAS   STRATEGY
+analytics-service   2          RollingUpdate
+api-gateway         2          RollingUpdate
+garage              1          Recreate
+rabbitmq            1          Recreate
+redis               1          Recreate
+report-service      1          RollingUpdate
+storage-service     1          RollingUpdate
+
