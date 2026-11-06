@@ -1,0 +1,21 @@
+$ docker compose exec -T api-gateway python - reports r-9b7eb3edad2242e784541a18da834b99.json < scripts/get_object.py
+reports/r-9b7eb3edad2242e784541a18da834b99.json  (438 B, application/json)
+{
+  "report_id": "r-9b7eb3edad2242e784541a18da834b99",
+  "job_id": "job-d39471ecf7e440719a1c253073cc2b60",
+  "measurement_id": "m-9b7eb3edad2242e784541a18da834b99",
+  "result": {
+    "measurement_id": "m-9b7eb3edad2242e784541a18da834b99",
+    "metric": "latency",
+    "unit": "ms",
+    "sample_count": 5,
+    "average_latency_ms": 17.4,
+    "min_latency_ms": 9,
+    "max_latency_ms": 45,
+    "jitter_ms": 18.0,
+    "threshold_ms": 30,
+    "anomaly_detected": true,
+    "quality": "critical"
+  }
+}
+

@@ -1,0 +1,14 @@
+$ cd tests && API_BASE_URL=http://localhost:8080 python -m pytest -v -p no:cacheprovider
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.7.0
+rootdir: C:\Users\olive\IdeaProjects\group-05\tests
+configfile: pyproject.toml
+testpaths: .
+plugins: anyio-4.16.0
+collected 20 items
+
+test_health_and_workflow_a.py ......                                     [ 30%]
+test_workflows.py ..............                                         [100%]
+
+============================= 20 passed in 2.31s ==============================
+

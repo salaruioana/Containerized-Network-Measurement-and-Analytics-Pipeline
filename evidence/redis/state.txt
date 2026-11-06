@@ -1,0 +1,57 @@
+# Job hashes hold references (report_id), never a copy of the analysis.
+$ docker compose exec -T redis redis-cli CONFIG GET appendonly
+appendonly
+yes
+
+$ docker compose exec -T redis redis-cli KEYS 'job:*'
+job:job-1e963d053d9a4deeb4063a6bf55c4b13
+job:job-d39471ecf7e440719a1c253073cc2b60
+job:job-f39e5c7cf95a4907a1b3b16cac26c489
+job:job-608a3f9cf51d43db93a81110d2dc7b5c
+job:job-a7467e20c2254f579570bdecb3408a89
+job:job-ff5ae3aa5c294a30a6339fea35497f84
+job:job-fe8f9091655744fa81f21095d8f7673f
+job:job-f438e9d64b5e471aa55fc6b4fba6bf9b
+job:job-2d4949f016eb4db1a54c93c43e87350b
+job:job-5ac74816a76e4542bea5798e3e1bde0c
+
+$ docker compose exec -T redis redis-cli HGETALL job:job-d39471ecf7e440719a1c253073cc2b60
+measurement_id
+m-9b7eb3edad2242e784541a18da834b99
+status
+completed
+report_id
+r-9b7eb3edad2242e784541a18da834b99
+
+$ docker compose exec -T redis redis-cli HGETALL meas:m-9b7eb3edad2242e784541a18da834b99
+measurement_id
+m-9b7eb3edad2242e784541a18da834b99
+source_host
+h1
+target_host
+h3
+metric
+latency
+timestamp
+2026-11-06T22:34:09Z
+object_path
+measurements/h1-h3/m-9b7eb3edad2242e784541a18da834b99.json
+status
+stored
+
+$ docker compose exec -T redis redis-cli HGETALL meas:m-75ba74f528a74854918e69fed43c96f1
+measurement_id
+m-75ba74f528a74854918e69fed43c96f1
+source_host
+h1
+target_host
+h2
+metric
+latency
+timestamp
+2026-06-22T10:00:00Z
+object_path
+measurements/h1-h2/m-75ba74f528a74854918e69fed43c96f1.json
+status
+stored
+

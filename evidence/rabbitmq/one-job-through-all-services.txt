@@ -1,0 +1,20 @@
+# Job job-d39471ecf7e440719a1c253073cc2b60 (Workflow B) in the logs of the gateway and the three consumers.
+$ docker compose logs --no-color api-gateway storage-service analytics-service report-service | grep 'job-d39471ecf7e440719a1c253073cc2b60'
+report-service-1  | 2026-11-06 22:34:09,602 INFO report-service: Received analysis.completed for job job-d39471ecf7e440719a1c253073cc2b60
+report-service-1  | 2026-11-06 22:34:09,610 INFO report-service: Job job-d39471ecf7e440719a1c253073cc2b60 completed
+storage-service-1  | 2026-11-06 22:34:09,585 INFO storage-service: Consumed storage job job-d39471ecf7e440719a1c253073cc2b60 for measurement m-9b7eb3edad2242e784541a18da834b99
+storage-service-1  | 2026-11-06 22:34:09,589 INFO storage-service: Stored raw measurement m-9b7eb3edad2242e784541a18da834b99 at measurements/h1-h3/m-9b7eb3edad2242e784541a18da834b99.json (job job-d39471ecf7e440719a1c253073cc2b60)
+storage-service-1  | 2026-11-06 22:34:09,591 INFO storage-service: Saved metadata in Redis for m-9b7eb3edad2242e784541a18da834b99 at meas:m-9b7eb3edad2242e784541a18da834b99 (job job-d39471ecf7e440719a1c253073cc2b60)
+storage-service-1  | 2026-11-06 22:34:09,591 INFO storage-service: Marked job job-d39471ecf7e440719a1c253073cc2b60 as stored
+storage-service-1  | 2026-11-06 22:34:09,593 INFO storage-service: Published analysis request for job job-d39471ecf7e440719a1c253073cc2b60 (measurement m-9b7eb3edad2242e784541a18da834b99) to measurement.analysis.requested
+analytics-service-1  | 2026-11-06 22:34:09,601 INFO analytics-service: Job job-d39471ecf7e440719a1c253073cc2b60 analyzed (critical), result published
+api-gateway-1        | INFO:api-gateway:Accepted job job-d39471ecf7e440719a1c253073cc2b60 for measurement m-9b7eb3edad2242e784541a18da834b99
+api-gateway-1        | INFO:     172.18.0.1:44060 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44076 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44090 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44102 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44116 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44126 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44130 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+api-gateway-1        | INFO:     172.18.0.1:44138 - "GET /jobs/job-d39471ecf7e440719a1c253073cc2b60 HTTP/1.1" 200 OK
+

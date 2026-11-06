@@ -1,0 +1,7 @@
+$ docker volume ls --filter name=measurement-pipeline
+DRIVER    VOLUME NAME
+local     measurement-pipeline_garage-data
+local     measurement-pipeline_garage-meta
+local     measurement-pipeline_rabbitmq-data
+local     measurement-pipeline_redis-data
+

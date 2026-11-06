@@ -1,0 +1,10 @@
+# Workflow A: store only. Expected: 202 queued at once, then completed, no report_id.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/workflow-a.json
+{"job_id":"job-1e963d053d9a4deeb4063a6bf55c4b13","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-1e963d053d9a4deeb4063a6bf55c4b13'
+{"job_id":"job-1e963d053d9a4deeb4063a6bf55c4b13","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"completed"}
+HTTP 200
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/measurements/m-75ba74f528a74854918e69fed43c96f1'
+{"measurement_id":"m-75ba74f528a74854918e69fed43c96f1","source_host":"h1","target_host":"h2","metric":"latency","timestamp":"2026-06-22T10:00:00Z","object_path":"measurements/h1-h2/m-75ba74f528a74854918e69fed43c96f1.json","status":"stored"}
+HTTP 200

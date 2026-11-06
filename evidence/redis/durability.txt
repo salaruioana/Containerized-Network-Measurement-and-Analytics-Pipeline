@@ -1,0 +1,255 @@
+# Restarting Redis, Garage, and the whole stack keeps jobs, measurements and reports.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-b.json
+{"job_id":"job-e1470fda1f7e4287b69be1524c214a89","measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","status":"queued"}
+HTTP 202
+$ docker compose restart redis
+ Container measurement-pipeline-redis-1 Restarting 
+ Container measurement-pipeline-redis-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-e1470fda1f7e4287b69be1524c214a89'
+{"job_id":"job-e1470fda1f7e4287b69be1524c214a89","measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","status":"completed","report_id":"r-f6da3187e0cb48389bf3c0f97b25be93","result":{"measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200
+$ docker compose restart garage
+ Container measurement-pipeline-garage-1 Restarting 
+ Container measurement-pipeline-garage-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/reports/r-f6da3187e0cb48389bf3c0f97b25be93'
+{"report_id":"r-f6da3187e0cb48389bf3c0f97b25be93","job_id":"job-e1470fda1f7e4287b69be1524c214a89","measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","result":{"measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200
+$ docker compose down
+ Container measurement-pipeline-report-service-1 Stopping 
+ Container measurement-pipeline-analytics-service-1 Stopping 
+ Container measurement-pipeline-api-gateway-1 Stopping 
+ Container measurement-pipeline-storage-service-1 Stopping 
+ Container measurement-pipeline-report-service-1 Stopped 
+ Container measurement-pipeline-report-service-1 Removing 
+ Container measurement-pipeline-report-service-1 Removed 
+ Container measurement-pipeline-storage-service-1 Stopped 
+ Container measurement-pipeline-storage-service-1 Removing 
+ Container measurement-pipeline-analytics-service-1 Stopped 
+ Container measurement-pipeline-analytics-service-1 Removing 
+ Container measurement-pipeline-storage-service-1 Removed 
+ Container measurement-pipeline-analytics-service-1 Removed 
+ Container measurement-pipeline-api-gateway-1 Stopped 
+ Container measurement-pipeline-api-gateway-1 Removing 
+ Container measurement-pipeline-api-gateway-1 Removed 
+ Container measurement-pipeline-garage-init-1 Stopping 
+ Container measurement-pipeline-rabbitmq-1 Stopping 
+ Container measurement-pipeline-redis-1 Stopping 
+ Container measurement-pipeline-garage-init-1 Stopped 
+ Container measurement-pipeline-garage-init-1 Removing 
+ Container measurement-pipeline-garage-init-1 Removed 
+ Container measurement-pipeline-garage-1 Stopping 
+ Container measurement-pipeline-redis-1 Stopped 
+ Container measurement-pipeline-redis-1 Removing 
+ Container measurement-pipeline-redis-1 Removed 
+ Container measurement-pipeline-garage-1 Stopped 
+ Container measurement-pipeline-garage-1 Removing 
+ Container measurement-pipeline-garage-1 Removed 
+ Container measurement-pipeline-rabbitmq-1 Stopped 
+ Container measurement-pipeline-rabbitmq-1 Removing 
+ Container measurement-pipeline-rabbitmq-1 Removed 
+ Network measurement-pipeline_aicnet Removing 
+ Network measurement-pipeline_aicnet Removed 
+
+$ docker compose up -d
+ Network measurement-pipeline_aicnet Creating 
+ Network measurement-pipeline_aicnet Creating 
+ Network measurement-pipeline_aicnet Created 
+ Network measurement-pipeline_aicnet Created 
+ Container measurement-pipeline-garage-1 Creating 
+ Container measurement-pipeline-rabbitmq-1 Creating 
+ Container measurement-pipeline-redis-1 Creating 
+ Container measurement-pipeline-garage-1 Created 
+ Container measurement-pipeline-garage-init-1 Creating 
+ Container measurement-pipeline-redis-1 Created 
+ Container measurement-pipeline-rabbitmq-1 Created 
+ Container measurement-pipeline-garage-init-1 Created 
+ Container measurement-pipeline-storage-service-1 Creating 
+ Container measurement-pipeline-api-gateway-1 Creating 
+ Container measurement-pipeline-analytics-service-1 Creating 
+ Container measurement-pipeline-report-service-1 Creating 
+ Container measurement-pipeline-report-service-1 Created 
+ Container measurement-pipeline-analytics-service-1 Created 
+ Container measurement-pipeline-storage-service-1 Created 
+ Container measurement-pipeline-api-gateway-1 Created 
+ Container measurement-pipeline-redis-1 Starting 
+ Container measurement-pipeline-rabbitmq-1 Starting 
+ Container measurement-pipeline-garage-1 Starting 
+ Container measurement-pipeline-redis-1 Started 
+ Container measurement-pipeline-rabbitmq-1 Started 
+ Container measurement-pipeline-garage-1 Started 
+ Container measurement-pipeline-garage-1 Waiting 
+ Container measurement-pipeline-garage-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Starting 
+ Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-api-gateway-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-report-service-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-storage-service-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-analytics-service-1 Starting 
+ Container measurement-pipeline-api-gateway-1 Started 
+ Container measurement-pipeline-report-service-1 Started 
+ Container measurement-pipeline-storage-service-1 Started 
+ Container measurement-pipeline-analytics-service-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-e1470fda1f7e4287b69be1524c214a89'
+{"job_id":"job-e1470fda1f7e4287b69be1524c214a89","measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","status":"completed","report_id":"r-f6da3187e0cb48389bf3c0f97b25be93","result":{"measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/measurements/m-f6da3187e0cb48389bf3c0f97b25be93'
+{"measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","source_host":"h1","target_host":"h3","metric":"latency","timestamp":"2026-11-06T22:36:03Z","object_path":"measurements/h1-h3/m-f6da3187e0cb48389bf3c0f97b25be93.json","status":"stored"}
+HTTP 200
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/reports/r-f6da3187e0cb48389bf3c0f97b25be93'
+{"report_id":"r-f6da3187e0cb48389bf3c0f97b25be93","job_id":"job-e1470fda1f7e4287b69be1524c214a89","measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","result":{"measurement_id":"m-f6da3187e0cb48389bf3c0f97b25be93","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200
+# down -v deletes the volumes by design: afterwards the same job is unknown (404).
+$ docker compose down -v
+ Container measurement-pipeline-report-service-1 Stopping 
+ Container measurement-pipeline-api-gateway-1 Stopping 
+ Container measurement-pipeline-analytics-service-1 Stopping 
+ Container measurement-pipeline-storage-service-1 Stopping 
+ Container measurement-pipeline-report-service-1 Stopped 
+ Container measurement-pipeline-report-service-1 Removing 
+ Container measurement-pipeline-report-service-1 Removed 
+ Container measurement-pipeline-storage-service-1 Stopped 
+ Container measurement-pipeline-storage-service-1 Removing 
+ Container measurement-pipeline-storage-service-1 Removed 
+ Container measurement-pipeline-analytics-service-1 Stopped 
+ Container measurement-pipeline-analytics-service-1 Removing 
+ Container measurement-pipeline-analytics-service-1 Removed 
+ Container measurement-pipeline-api-gateway-1 Stopped 
+ Container measurement-pipeline-api-gateway-1 Removing 
+ Container measurement-pipeline-api-gateway-1 Removed 
+ Container measurement-pipeline-garage-init-1 Stopping 
+ Container measurement-pipeline-rabbitmq-1 Stopping 
+ Container measurement-pipeline-redis-1 Stopping 
+ Container measurement-pipeline-garage-init-1 Stopped 
+ Container measurement-pipeline-garage-init-1 Removing 
+ Container measurement-pipeline-garage-init-1 Removed 
+ Container measurement-pipeline-garage-1 Stopping 
+ Container measurement-pipeline-redis-1 Stopped 
+ Container measurement-pipeline-redis-1 Removing 
+ Container measurement-pipeline-redis-1 Removed 
+ Container measurement-pipeline-garage-1 Stopped 
+ Container measurement-pipeline-garage-1 Removing 
+ Container measurement-pipeline-garage-1 Removed 
+ Container measurement-pipeline-rabbitmq-1 Stopped 
+ Container measurement-pipeline-rabbitmq-1 Removing 
+ Container measurement-pipeline-rabbitmq-1 Removed 
+ Volume measurement-pipeline_redis-data Removing 
+ Volume measurement-pipeline_garage-meta Removing 
+ Volume measurement-pipeline_garage-data Removing 
+ Network measurement-pipeline_aicnet Removing 
+ Volume measurement-pipeline_redis-data Removed 
+ Volume measurement-pipeline_rabbitmq-data Removing 
+ Volume measurement-pipeline_garage-meta Removed 
+ Volume measurement-pipeline_garage-data Removed 
+ Volume measurement-pipeline_rabbitmq-data Removed 
+ Network measurement-pipeline_aicnet Removed 
+
+$ docker compose up -d
+ Volume measurement-pipeline_garage-meta Creating 
+ Volume measurement-pipeline_garage-meta Creating 
+ Volume measurement-pipeline_rabbitmq-data Creating 
+ Volume measurement-pipeline_redis-data Creating 
+ Volume measurement-pipeline_redis-data Creating 
+ Network measurement-pipeline_aicnet Creating 
+ Volume measurement-pipeline_rabbitmq-data Creating 
+ Volume measurement-pipeline_garage-data Creating 
+ Volume measurement-pipeline_garage-data Creating 
+ Network measurement-pipeline_aicnet Creating 
+ Volume measurement-pipeline_garage-meta Created 
+ Volume measurement-pipeline_garage-meta Created 
+ Volume measurement-pipeline_redis-data Created 
+ Volume measurement-pipeline_redis-data Created 
+ Volume measurement-pipeline_rabbitmq-data Created 
+ Volume measurement-pipeline_rabbitmq-data Created 
+ Volume measurement-pipeline_garage-data Created 
+ Volume measurement-pipeline_garage-data Created 
+ Network measurement-pipeline_aicnet Created 
+ Network measurement-pipeline_aicnet Created 
+ Container measurement-pipeline-redis-1 Creating 
+ Container measurement-pipeline-garage-1 Creating 
+ Container measurement-pipeline-rabbitmq-1 Creating 
+ Container measurement-pipeline-garage-1 Created 
+ Container measurement-pipeline-garage-init-1 Creating 
+ Container measurement-pipeline-redis-1 Created 
+ Container measurement-pipeline-rabbitmq-1 Created 
+ Container measurement-pipeline-garage-init-1 Created 
+ Container measurement-pipeline-storage-service-1 Creating 
+ Container measurement-pipeline-report-service-1 Creating 
+ Container measurement-pipeline-api-gateway-1 Creating 
+ Container measurement-pipeline-analytics-service-1 Creating 
+ Container measurement-pipeline-report-service-1 Created 
+ Container measurement-pipeline-storage-service-1 Created 
+ Container measurement-pipeline-analytics-service-1 Created 
+ Container measurement-pipeline-api-gateway-1 Created 
+ Container measurement-pipeline-rabbitmq-1 Starting 
+ Container measurement-pipeline-garage-1 Starting 
+ Container measurement-pipeline-redis-1 Starting 
+ Container measurement-pipeline-rabbitmq-1 Started 
+ Container measurement-pipeline-garage-1 Started 
+ Container measurement-pipeline-garage-1 Waiting 
+ Container measurement-pipeline-redis-1 Started 
+ Container measurement-pipeline-garage-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Starting 
+ Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-analytics-service-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-report-service-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-api-gateway-1 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-storage-service-1 Starting 
+ Container measurement-pipeline-analytics-service-1 Started 
+ Container measurement-pipeline-report-service-1 Started 
+ Container measurement-pipeline-api-gateway-1 Started 
+ Container measurement-pipeline-storage-service-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-e1470fda1f7e4287b69be1524c214a89'
+{"error":"job not found"}
+HTTP 404

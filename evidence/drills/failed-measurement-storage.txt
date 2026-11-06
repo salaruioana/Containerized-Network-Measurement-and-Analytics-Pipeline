@@ -1,0 +1,21 @@
+# Garage is down while a measurement is stored. Expected: failed_measurement_storage.
+$ docker compose stop garage
+ Container measurement-pipeline-garage-1 Stopping 
+ Container measurement-pipeline-garage-1 Stopped 
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/workflow-a.json
+{"job_id":"job-ea7344d0cb274f719c17201ca63ab022","measurement_id":"m-f0139728bbb64abba7b3cd011b05eeff","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-ea7344d0cb274f719c17201ca63ab022'
+{"job_id":"job-ea7344d0cb274f719c17201ca63ab022","measurement_id":"m-f0139728bbb64abba7b3cd011b05eeff","status":"failed_measurement_storage"}
+HTTP 200
+$ docker compose logs --no-color storage-service | grep 'job-ea7344d0cb274f719c17201ca63ab022'
+storage-service-1  | 2026-11-06 22:35:18,492 INFO storage-service: Consumed storage job job-ea7344d0cb274f719c17201ca63ab022 for measurement m-f0139728bbb64abba7b3cd011b05eeff
+storage-service-1  | 2026-11-06 22:35:31,915 ERROR storage-service: Failed measurement storage for job job-ea7344d0cb274f719c17201ca63ab022: Could not connect to the endpoint URL: "http://garage:3900/measurements/h1-h2/m-f0139728bbb64abba7b3cd011b05eeff.json"
+storage-service-1  | 2026-11-06 22:35:31,926 INFO storage-service: Marked job job-ea7344d0cb274f719c17201ca63ab022 as failed_measurement_storage
+storage-service-1  | 2026-11-06 22:35:31,929 ERROR storage-service: Job job-ea7344d0cb274f719c17201ca63ab022 terminated with failure during storage: Storage write failed for job job-ea7344d0cb274f719c17201ca63ab022
+
+$ docker compose start garage
+ Container measurement-pipeline-garage-1 Starting 
+ Container measurement-pipeline-garage-1 Started 
+

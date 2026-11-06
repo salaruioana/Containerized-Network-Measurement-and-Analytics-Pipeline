@@ -1,0 +1,65 @@
+# Each status names a stage: hold analytics and report, then start them one by one.
+$ docker compose stop analytics-service report-service
+ Container measurement-pipeline-report-service-1 Stopping 
+ Container measurement-pipeline-analytics-service-1 Stopping 
+ Container measurement-pipeline-analytics-service-1 Stopped 
+ Container measurement-pipeline-report-service-1 Stopped 
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-b.json
+{"job_id":"job-aca3df1b75ee44d28cca368e0d48c595","measurement_id":"m-c1306df626d14820a1e28ed8fe9dc77c","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-aca3df1b75ee44d28cca368e0d48c595'
+{"job_id":"job-aca3df1b75ee44d28cca368e0d48c595","measurement_id":"m-c1306df626d14820a1e28ed8fe9dc77c","status":"stored"}
+HTTP 200
+$ docker compose exec -T rabbitmq rabbitmqctl list_queues name messages consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	consumers
+measurement.analysis.requested	1	0
+measurement.created	0	1
+measurement.failed	0	0
+analysis.completed	0	0
+
+$ docker compose start analytics-service
+ Container measurement-pipeline-garage-1 Waiting 
+ Container measurement-pipeline-garage-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Starting 
+ Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-analytics-service-1 Starting 
+ Container measurement-pipeline-analytics-service-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-aca3df1b75ee44d28cca368e0d48c595'
+{"job_id":"job-aca3df1b75ee44d28cca368e0d48c595","measurement_id":"m-c1306df626d14820a1e28ed8fe9dc77c","status":"analyzed"}
+HTTP 200
+$ docker compose exec -T rabbitmq rabbitmqctl list_queues name messages consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	consumers
+measurement.analysis.requested	0	1
+measurement.created	0	1
+measurement.failed	0	0
+analysis.completed	1	0
+
+$ docker compose start report-service
+ Container measurement-pipeline-garage-1 Waiting 
+ Container measurement-pipeline-garage-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Starting 
+ Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-report-service-1 Starting 
+ Container measurement-pipeline-report-service-1 Started 
+
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-aca3df1b75ee44d28cca368e0d48c595'
+{"job_id":"job-aca3df1b75ee44d28cca368e0d48c595","measurement_id":"m-c1306df626d14820a1e28ed8fe9dc77c","status":"completed","report_id":"r-c1306df626d14820a1e28ed8fe9dc77c","result":{"measurement_id":"m-c1306df626d14820a1e28ed8fe9dc77c","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+HTTP 200

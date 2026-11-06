@@ -1,0 +1,24 @@
+# Raw measurements and reports in Garage. The second command counts CSV objects: expected 0.
+$ docker compose exec -T api-gateway python - < scripts/list_buckets.py
+measurements/ (8 objects)
+  h1-h2/m-01db3148b96146369450208f4b574ba3.json     289 B  2026-11-06 22:34:22
+  h1-h2/m-2d7a8e902d8940569cae52d3f3b83e96.json     288 B  2026-11-06 22:34:23
+  h1-h2/m-75ba74f528a74854918e69fed43c96f1.json     191 B  2026-11-06 22:34:07
+  h1-h3/m-53e5e8f779f5402a9fae3fff413b0680.json     289 B  2026-11-06 22:34:22
+  h1-h3/m-9b7eb3edad2242e784541a18da834b99.json     190 B  2026-11-06 22:34:09
+  h1-h3/m-d39ea1c0d6bb40b28212eb83884be73f.json     287 B  2026-11-06 22:34:23
+  h2-h3/m-0629e478c8c549f0900ef139cd8cddd7.json     287 B  2026-11-06 22:34:22
+  h2-h3/m-659e1b707a1d4d278153337151dc735e.json     287 B  2026-11-06 22:34:23
+reports/ (8 objects)
+  r-01db3148b96146369450208f4b574ba3.json           468 B  2026-11-06 22:34:22
+  r-0629e478c8c549f0900ef139cd8cddd7.json           467 B  2026-11-06 22:34:22
+  r-2d7a8e902d8940569cae52d3f3b83e96.json           467 B  2026-11-06 22:34:23
+  r-53e5e8f779f5402a9fae3fff413b0680.json           467 B  2026-11-06 22:34:22
+  r-659e1b707a1d4d278153337151dc735e.json           467 B  2026-11-06 22:34:23
+  r-75ba74f528a74854918e69fed43c96f1.json           438 B  2026-11-06 22:34:16
+  r-9b7eb3edad2242e784541a18da834b99.json           438 B  2026-11-06 22:34:09
+  r-d39ea1c0d6bb40b28212eb83884be73f.json           467 B  2026-11-06 22:34:23
+
+$ docker compose exec -T api-gateway python - < scripts/list_buckets.py | grep -ci 'csv'
+0
+

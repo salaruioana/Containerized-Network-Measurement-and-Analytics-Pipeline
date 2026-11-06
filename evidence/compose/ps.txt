@@ -1,0 +1,31 @@
+$ docker compose ps
+NAME                                       IMAGE                            COMMAND                  SERVICE             CREATED          STATUS                            PORTS
+measurement-pipeline-analytics-service-1   aic/analytics-service:local      "python -m analytics…"   analytics-service   10 seconds ago   Up 2 seconds                      
+measurement-pipeline-api-gateway-1         aic/api-gateway:local            "uvicorn api_gateway…"   api-gateway         10 seconds ago   Up 2 seconds (health: starting)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+measurement-pipeline-garage-1              dxflrs/garage:v2.4.1             "/garage server --si…"   garage              11 seconds ago   Up 10 seconds (healthy)           
+measurement-pipeline-rabbitmq-1            rabbitmq:4.3-management-alpine   "docker-entrypoint.s…"   rabbitmq            11 seconds ago   Up 9 seconds (healthy)            4369/tcp, 5671-5672/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp
+measurement-pipeline-redis-1               redis:8.2-alpine                 "docker-entrypoint.s…"   redis               11 seconds ago   Up 9 seconds (healthy)            6379/tcp
+measurement-pipeline-report-service-1      aic/report-service:local         "python -m report_se…"   report-service      10 seconds ago   Up 2 seconds                      
+measurement-pipeline-storage-service-1     aic/storage-service:local        "python -m storage_s…"   storage-service     10 seconds ago   Up 2 seconds                      
+
+$ docker compose images
+CONTAINER                                  REPOSITORY              TAG                     PLATFORM            IMAGE ID            SIZE                CREATED
+measurement-pipeline-analytics-service-1   aic/analytics-service   local                   linux/amd64         c04ba48fe499        296MB               19 seconds ago
+measurement-pipeline-api-gateway-1         aic/api-gateway         local                   linux/amd64         d3d27e6e7d9e        296MB               19 seconds ago
+measurement-pipeline-garage-1              dxflrs/garage           v2.4.1                  linux/amd64         9c96caa2612d        99.4MB              8 weeks ago
+measurement-pipeline-garage-init-1         aic/garage-init         local                   linux/amd64         c32ae2ee1b6f        177MB               33 seconds ago
+measurement-pipeline-rabbitmq-1            rabbitmq                4.3-management-alpine   linux/amd64         1528a88eebf2        274MB               2 weeks ago
+measurement-pipeline-redis-1               redis                   8.2-alpine              linux/amd64         489a769e0a54        101MB               11 days ago
+measurement-pipeline-report-service-1      aic/report-service      local                   linux/amd64         832acc71cd65        296MB               19 seconds ago
+measurement-pipeline-storage-service-1     aic/storage-service     local                   linux/amd64         e335f4dedffc        296MB               19 seconds ago
+
+$ docker compose ps
+NAME                                       IMAGE                            COMMAND                  SERVICE             CREATED          STATUS                    PORTS
+measurement-pipeline-analytics-service-1   aic/analytics-service:local      "python -m analytics…"   analytics-service   29 seconds ago   Up 21 seconds             
+measurement-pipeline-api-gateway-1         aic/api-gateway:local            "uvicorn api_gateway…"   api-gateway         29 seconds ago   Up 21 seconds (healthy)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+measurement-pipeline-garage-1              dxflrs/garage:v2.4.1             "/garage server --si…"   garage              30 seconds ago   Up 29 seconds (healthy)   
+measurement-pipeline-rabbitmq-1            rabbitmq:4.3-management-alpine   "docker-entrypoint.s…"   rabbitmq            30 seconds ago   Up 28 seconds (healthy)   4369/tcp, 5671-5672/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp
+measurement-pipeline-redis-1               redis:8.2-alpine                 "docker-entrypoint.s…"   redis               30 seconds ago   Up 28 seconds (healthy)   6379/tcp
+measurement-pipeline-report-service-1      aic/report-service:local         "python -m report_se…"   report-service      29 seconds ago   Up 21 seconds             
+measurement-pipeline-storage-service-1     aic/storage-service:local        "python -m storage_s…"   storage-service     29 seconds ago   Up 21 seconds             
+

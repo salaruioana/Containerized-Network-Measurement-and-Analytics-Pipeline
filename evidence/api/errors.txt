@@ -1,0 +1,48 @@
+# 400: invalid bodies create no job.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/invalid-empty.json
+{"error":"source_host: Field required"}
+HTTP 400
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/invalid-missing-field.json
+{"error":"source_host: Field required"}
+HTTP 400
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/invalid-no-samples.json
+{"error":"values_ms: invalid value"}
+HTTP 400
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-a.json
+{"error":"analysis: Field required"}
+HTTP 400
+# 404: unknown ids. Workflow C on an unknown measurement is rejected before a job exists.
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-does-not-exist'
+{"error":"job not found"}
+HTTP 404
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/measurements/m-does-not-exist'
+{"error":"measurement not found"}
+HTTP 404
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/reports/r-does-not-exist'
+{"error":"report not found"}
+HTTP 404
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/m-does-not-exist/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-c.json
+{"error":"measurement not found"}
+HTTP 404
+# 400: unknown report format.
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/reports/r-75ba74f528a74854918e69fed43c96f1?format=xml'
+{"error":"format: invalid value"}
+HTTP 400
+# 503: RabbitMQ is down. The job is deleted again, so the number of job keys does not change.
+$ docker compose exec -T redis sh -c "redis-cli --scan --pattern 'job:*' | wc -l"
+11
+
+$ docker compose stop rabbitmq
+ Container measurement-pipeline-rabbitmq-1 Stopping 
+ Container measurement-pipeline-rabbitmq-1 Stopped 
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/workflow-a.json
+{"error":"message broker unavailable"}
+HTTP 503
+$ docker compose exec -T redis sh -c "redis-cli --scan --pattern 'job:*' | wc -l"
+11
+
+$ docker compose start rabbitmq
+ Container measurement-pipeline-rabbitmq-1 Starting 
+ Container measurement-pipeline-rabbitmq-1 Started 
+

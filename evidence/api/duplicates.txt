@@ -1,0 +1,13 @@
+# Analyze measurement m-75ba74f528a74854918e69fed43c96f1 a second time: same report_id, one object, report names the latest job.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/m-75ba74f528a74854918e69fed43c96f1/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-c.json
+{"job_id":"job-ff5ae3aa5c294a30a6339fea35497f84","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-ff5ae3aa5c294a30a6339fea35497f84'
+{"job_id":"job-ff5ae3aa5c294a30a6339fea35497f84","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"completed","report_id":"r-75ba74f528a74854918e69fed43c96f1","result":{"measurement_id":"m-75ba74f528a74854918e69fed43c96f1","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":12.2,"min_latency_ms":10,"max_latency_ms":15,"jitter_ms":1.8,"threshold_ms":25,"anomaly_detected":false,"quality":"nominal"}}
+HTTP 200
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/reports/r-75ba74f528a74854918e69fed43c96f1'
+{"report_id":"r-75ba74f528a74854918e69fed43c96f1","job_id":"job-ff5ae3aa5c294a30a6339fea35497f84","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","result":{"measurement_id":"m-75ba74f528a74854918e69fed43c96f1","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":12.2,"min_latency_ms":10,"max_latency_ms":15,"jitter_ms":1.8,"threshold_ms":25,"anomaly_detected":false,"quality":"nominal"}}
+HTTP 200
+$ docker compose exec -T api-gateway python - < scripts/list_buckets.py | grep -c 'r-75ba74f528a74854918e69fed43c96f1'
+1
+

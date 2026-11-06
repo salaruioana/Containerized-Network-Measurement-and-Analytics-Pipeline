@@ -1,0 +1,11 @@
+# The template's ping script against the Compose stack (2 rounds, store and analyze).
+$ python scripts/measurement_simulator.py --config evidence/requests/simulator.yaml --api http://localhost:8080
+[1/2] http://localhost:8080
+  h1 -> h2: HTTP 202 job_id=job-608a3f9cf51d43db93a81110d2dc7b5c measurement_id=m-01db3148b96146369450208f4b574ba3
+  h1 -> h3: HTTP 202 job_id=job-fe8f9091655744fa81f21095d8f7673f measurement_id=m-53e5e8f779f5402a9fae3fff413b0680
+  h2 -> h3: HTTP 202 job_id=job-5ac74816a76e4542bea5798e3e1bde0c measurement_id=m-0629e478c8c549f0900ef139cd8cddd7
+[2/2] http://localhost:8080
+  h1 -> h2: HTTP 202 job_id=job-a7467e20c2254f579570bdecb3408a89 measurement_id=m-2d7a8e902d8940569cae52d3f3b83e96
+  h1 -> h3: HTTP 202 job_id=job-2d4949f016eb4db1a54c93c43e87350b measurement_id=m-d39ea1c0d6bb40b28212eb83884be73f
+  h2 -> h3: HTTP 202 job_id=job-f39e5c7cf95a4907a1b3b16cac26c489 measurement_id=m-659e1b707a1d4d278153337151dc735e
+

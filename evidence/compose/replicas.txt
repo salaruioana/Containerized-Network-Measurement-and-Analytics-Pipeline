@@ -1,0 +1,65 @@
+# Two analytics replicas share measurement.analysis.requested; results do not change.
+$ docker compose up -d --scale analytics-service=2
+ Container measurement-pipeline-redis-1 Running 
+ Container measurement-pipeline-garage-1 Running 
+ Container measurement-pipeline-storage-service-1 Running 
+ Container measurement-pipeline-report-service-1 Running 
+ Container measurement-pipeline-analytics-service-1 Running 
+ Container measurement-pipeline-rabbitmq-1 Running 
+ Container measurement-pipeline-api-gateway-1 Running 
+ Container measurement-pipeline-analytics-service-2 Creating 
+ Container measurement-pipeline-analytics-service-2 Created 
+ Container measurement-pipeline-garage-1 Waiting 
+ Container measurement-pipeline-garage-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Starting 
+ Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-garage-init-1 Waiting 
+ Container measurement-pipeline-rabbitmq-1 Waiting 
+ Container measurement-pipeline-redis-1 Waiting 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-analytics-service-2 Starting 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-garage-init-1 Exited 
+ Container measurement-pipeline-analytics-service-2 Started 
+
+$ docker compose ps analytics-service
+NAME                                       IMAGE                         COMMAND                  SERVICE             CREATED          STATUS          PORTS
+measurement-pipeline-analytics-service-1   aic/analytics-service:local   "python -m analytics…"   analytics-service   23 seconds ago   Up 15 seconds   
+measurement-pipeline-analytics-service-2   aic/analytics-service:local   "python -m analytics…"   analytics-service   11 seconds ago   Up 8 seconds    
+
+$ python scripts/measurement_simulator.py --config evidence/requests/simulator.yaml --api http://localhost:8080
+[1/2] http://localhost:8080
+  h1 -> h2: HTTP 202 job_id=job-983c0aeddebe4af8b4cff88c2b98739a measurement_id=m-f6b3492766fb4a0c828399efa7cd3dad
+  h1 -> h3: HTTP 202 job_id=job-66eb250bc0b24656b4158b5c4e0eb088 measurement_id=m-16920b048e604e1c910f82769fb485ca
+  h2 -> h3: HTTP 202 job_id=job-da00e7f2d43a481ab995b071206c84ff measurement_id=m-a008e1771be6448d86c2421712af6251
+[2/2] http://localhost:8080
+  h1 -> h2: HTTP 202 job_id=job-e66ca46ea2084e63add52dd3c4772000 measurement_id=m-0f8249ca2df2448180d181a142322d5f
+  h1 -> h3: HTTP 202 job_id=job-4c19eebe21714cfa9a5e5f3a9a18104f measurement_id=m-cfe82798d62b4ed3be5f27494a5c051a
+  h2 -> h3: HTTP 202 job_id=job-e5d864017b454a0fbb2695d4b33974c6 measurement_id=m-77e9f6d7355944919bef07239058e040
+
+$ docker compose logs --no-color analytics-service | grep ' analyzed ' | tail -n 20
+analytics-service-2  | 2026-11-06 22:37:03,894 INFO analytics-service: Job job-66eb250bc0b24656b4158b5c4e0eb088 analyzed (critical), result published
+analytics-service-2  | 2026-11-06 22:37:04,963 INFO analytics-service: Job job-e66ca46ea2084e63add52dd3c4772000 analyzed (critical), result published
+analytics-service-1  | 2026-11-06 22:37:03,869 INFO analytics-service: Job job-983c0aeddebe4af8b4cff88c2b98739a analyzed (critical), result published
+analytics-service-2  | 2026-11-06 22:37:05,008 INFO analytics-service: Job job-e5d864017b454a0fbb2695d4b33974c6 analyzed (critical), result published
+analytics-service-1  | 2026-11-06 22:37:03,921 INFO analytics-service: Job job-da00e7f2d43a481ab995b071206c84ff analyzed (nominal), result published
+analytics-service-1  | 2026-11-06 22:37:04,996 INFO analytics-service: Job job-4c19eebe21714cfa9a5e5f3a9a18104f analyzed (critical), result published
+

@@ -1,0 +1,7 @@
+# Workflow C on the Workflow A measurement, threshold 25. Expected: avg 12.2, min 10, max 15, nominal.
+$ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/m-75ba74f528a74854918e69fed43c96f1/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-c.json
+{"job_id":"job-f438e9d64b5e471aa55fc6b4fba6bf9b","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"queued"}
+HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-f438e9d64b5e471aa55fc6b4fba6bf9b'
+{"job_id":"job-f438e9d64b5e471aa55fc6b4fba6bf9b","measurement_id":"m-75ba74f528a74854918e69fed43c96f1","status":"completed","report_id":"r-75ba74f528a74854918e69fed43c96f1","result":{"measurement_id":"m-75ba74f528a74854918e69fed43c96f1","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":12.2,"min_latency_ms":10,"max_latency_ms":15,"jitter_ms":1.8,"threshold_ms":25,"anomaly_detected":false,"quality":"nominal"}}
+HTTP 200
