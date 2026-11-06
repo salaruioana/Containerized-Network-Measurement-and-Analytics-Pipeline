@@ -63,6 +63,9 @@ return -2
 class RedisStateError(Exception):
     """Raised when a Redis state operation fails."""
 
+class JobNotFound(RedisStateError):
+    """The job hash does not exist. Retrying the message cannot create it."""
+
 class InvalidJobTransition(Exception):
     """Raised when a job status transition is not allowed."""
 
@@ -160,7 +163,7 @@ def set_job_status(client, job_id, new_status: JobStatus) -> bool:
         ) from exc
 
     if result == -1:
-        raise RedisStateError(f"Job {job_id} does not exist or has no status")
+        raise JobNotFound(f"Job {job_id} does not exist or has no status")
 
     if result == -2:
         raise InvalidJobTransition(

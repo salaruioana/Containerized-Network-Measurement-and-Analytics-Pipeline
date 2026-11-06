@@ -140,3 +140,12 @@ def test_handle_message_requeues_on_redis_outage(s3_client):
     ch, method = MagicMock(), MagicMock()
     handle_message(ch, method, None, json.dumps(REQUEST).encode(), broken, s3_client)
     ch.basic_nack.assert_called_once_with(delivery_tag=method.delivery_tag, requeue=True)
+
+def test_handle_message_drops_request_for_unknown_job(redis_client, s3_client):
+    # Measurement exists, job does not (e.g. rolled back by the gateway).
+    put_json(Buckets.MEASUREMENTS, "h1-h2/m-a1b2.json", RAW, client=s3_client)
+    redis_client.hset("meas:m-a1b2", mapping={"object_path": "measurements/h1-h2/m-a1b2.json"})
+    ch, method = MagicMock(), MagicMock()
+    handle_message(ch, method, None, json.dumps(REQUEST).encode(), redis_client, s3_client)
+    ch.basic_nack.assert_called_once_with(delivery_tag=method.delivery_tag, requeue=False)
+    ch.basic_publish.assert_not_called()
