@@ -1,0 +1,5 @@
+{
+  "target_host": "h2",
+  "metric": "latency",
+  "values_ms": [10, 11]
+}

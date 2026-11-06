@@ -8,6 +8,7 @@ from aic_common.redis_state import (
     set_job_status,
     set_job_fields,
     InvalidJobTransition,
+    JobNotFound,
     RedisStateError,
 )
 
@@ -76,6 +77,12 @@ def test_repeated_transition_is_idempotent(job):
 def test_missing_job_raises_error(client):
     with pytest.raises(RedisStateError):
         set_job_status(client, "job-999", JobStatus.STORED)
+
+
+def test_missing_job_is_a_distinct_error(client):
+    # Consumers drop a message for a missing job instead of requeueing it forever.
+    with pytest.raises(JobNotFound):
+        set_job_status(client, "job-999", JobStatus.ANALYZED)
 
 
 def test_set_job_fields_cannot_bypass_status_guard(job):

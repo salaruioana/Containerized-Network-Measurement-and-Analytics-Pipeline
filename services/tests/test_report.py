@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from unittest.mock import MagicMock
 
+import fakeredis
 import pytest
 
 from aic_common.contract import Buckets, JobStatus
@@ -16,33 +18,22 @@ from report_service.main import (
     report_id_for,
 )
 
-
-class FakeRedis:
-    """Redis fake supporting hash dict storage and updates list recording."""
-
-    def __init__(self) -> None:
-        self.hashes: dict[str, dict[str, str]] = {}
-        self.updates: list[dict] = []
-
-    def hset(self, name: str, mapping: dict | None = None, **kwargs) -> int:
-        if name not in self.hashes:
-            self.hashes[name] = {}
-        if mapping:
-            self.hashes[name].update({str(k): str(v) for k, v in mapping.items()})
-            self.updates.append({"name": name, "mapping": mapping})
-        return len(self.hashes[name])
-
-    def hgetall(self, name: str) -> dict[str, str]:
-        return dict(self.hashes.get(name, {}))
+JOB_KEY = "job:job-123"
 
 
 @pytest.fixture
-def redis_client() -> FakeRedis:
-    return FakeRedis()
+def redis_client() -> fakeredis.FakeRedis:
+    """Real Redis semantics (incl. the Lua status guard) with the job as analytics left it."""
+    client = fakeredis.FakeRedis(decode_responses=True)
+    client.hset(
+        JOB_KEY,
+        mapping={"measurement_id": "m-a1b2", "status": JobStatus.ANALYZED.value},
+    )
+    return client
 
 
 @pytest.fixture
-def fake_redis(redis_client: FakeRedis) -> FakeRedis:
+def fake_redis(redis_client: fakeredis.FakeRedis) -> fakeredis.FakeRedis:
     return redis_client
 
 
@@ -137,16 +128,12 @@ def test_process_message_stores_report_and_completes_job(
     assert stored["data"]["job_id"] == "job-123"
     assert stored["data"]["measurement_id"] == "m-a1b2"
 
-    # Verify that Redis was updated only after successful storage.
-    assert redis_client.updates == [
-        {
-            "name": "job:job-123",
-            "mapping": {
-                "report_id": "r-a1b2",
-                "status": JobStatus.COMPLETED.value,
-            },
-        }
-    ]
+    # The job holds the reference and the final status, never a copy of the result.
+    assert redis_client.hgetall(JOB_KEY) == {
+        "measurement_id": "m-a1b2",
+        "report_id": "r-a1b2",
+        "status": JobStatus.COMPLETED.value,
+    }
 
 
 # ==============================================================================
@@ -167,7 +154,9 @@ def test_process_message_rejects_invalid_job_id(
     with pytest.raises(ValueError, match="Invalid job_id"):
         process_message(valid_payload, redis_client, s3_client)
 
-    assert redis_client.updates == []
+    # The existing job is untouched.
+    assert redis_client.hgetall(JOB_KEY)["status"] == JobStatus.ANALYZED.value
+    assert "report_id" not in redis_client.hgetall(JOB_KEY)
 
 
 # ==============================================================================
@@ -186,15 +175,10 @@ def test_process_message_handles_storage_failure(
     with pytest.raises(ReportStorageError):
         process_message(valid_payload, redis_client, s3_client)
 
-    # The job must be marked as failed if report storage fails.
-    assert redis_client.updates == [
-        {
-            "name": "job:job-123",
-            "mapping": {
-                "status": JobStatus.FAILED_REPORT_STORAGE.value,
-            },
-        }
-    ]
+    # The job must be marked as failed and must not point to a report that was never written.
+    job = redis_client.hgetall(JOB_KEY)
+    assert job["status"] == JobStatus.FAILED_REPORT_STORAGE.value
+    assert "report_id" not in job
 
 
 # ==============================================================================
@@ -229,17 +213,35 @@ def test_process_message_is_idempotent_for_duplicate_messages(
     # Both deliveries produce the same report identity and content.
     assert stored_reports[0]["data"] == stored_reports[1]["data"]
 
-    # Both deliveries update the same Redis job.
-    assert len(redis_client.updates) == 2
-    assert all(
-        update["name"] == "job:job-123"
-        for update in redis_client.updates
+    # The second delivery leaves the job exactly as the first one did.
+    assert redis_client.hgetall(JOB_KEY) == {
+        "measurement_id": "m-a1b2",
+        "report_id": "r-a1b2",
+        "status": JobStatus.COMPLETED.value,
+    }
+
+
+def test_new_analysis_of_same_measurement_overwrites_report_with_latest_job(
+    monkeypatch, redis_client, s3_client, valid_payload
+):
+    stored_reports = {}
+
+    def fake_put_json(bucket, key, data, client=None):
+        stored_reports[(bucket, key)] = data
+
+    monkeypatch.setattr(report_main, "put_json", fake_put_json)
+    redis_client.hset(
+        "job:job-456",
+        mapping={"measurement_id": "m-a1b2", "status": JobStatus.ANALYZED.value},
     )
 
-    assert all(
-        update["mapping"]["status"] == JobStatus.COMPLETED.value
-        for update in redis_client.updates
-    )
+    process_message(valid_payload, redis_client, s3_client)
+    process_message({**valid_payload, "job_id": "job-456"}, redis_client, s3_client)
+
+    # One object per measurement; it names the job that wrote it last.
+    assert list(stored_reports) == [(Buckets.REPORTS, report_key("r-a1b2"))]
+    assert stored_reports[(Buckets.REPORTS, report_key("r-a1b2"))]["job_id"] == "job-456"
+    assert redis_client.hgetall("job:job-456")["report_id"] == "r-a1b2"
 
 
 # ==============================================================================
@@ -320,3 +322,17 @@ def test_handle_message_nack_requeue_on_unexpected_error(monkeypatch, fake_redis
 
     channel.basic_nack.assert_called_once_with(delivery_tag=5, requeue=True)
     channel.basic_ack.assert_not_called()
+
+
+def test_handle_message_drops_message_for_unknown_job(fake_redis, valid_payload):
+    mock_s3 = MagicMock()
+    channel = MagicMock()
+    method = MagicMock(delivery_tag=6)
+    body = json.dumps({**valid_payload, "job_id": "job-unknown"}).encode("utf-8")
+
+    handle_message(channel, method, None, body, redis_client=fake_redis, s3_client=mock_s3)
+
+    # Dropped instead of requeued forever, and no report was overwritten.
+    channel.basic_nack.assert_called_once_with(delivery_tag=6, requeue=False)
+    mock_s3.put_object.assert_not_called()
+    assert not fake_redis.exists("job:job-unknown")

@@ -1,0 +1,6 @@
+# LF everywhere: shell scripts, YAML and .env files are read inside Linux containers.
+* text=auto eol=lf
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.pdf binary

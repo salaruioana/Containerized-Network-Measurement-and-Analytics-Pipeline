@@ -1,0 +1,7 @@
+# Compose overlay for the redelivery drill (scripts/collect_evidence.sh drills).
+# The storage service exits after writing a measurement but before the ack, the
+# first time it sees a message. Docker restarts it and RabbitMQ redelivers.
+services:
+  storage-service:
+    environment:
+      DRILL_CRASH_BEFORE_ACK: "true"

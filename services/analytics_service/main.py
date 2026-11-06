@@ -32,6 +32,7 @@ from aic_common.contract import (
 from aic_common.rabbitmq import RabbitMQConsumer
 from aic_common.redis_state import (
     InvalidJobTransition,
+    JobNotFound,
     get_measurement_meta,
     set_job_status,
 )
@@ -179,6 +180,10 @@ def handle_message(ch: Any, method: Any, properties: Any, body: bytes,
     except AnalysisError:
         # failed_analysis is recorded, retrying would fail the same way.
         ch.basic_ack(delivery_tag=method.delivery_tag)
+    except JobNotFound as exc:
+        # No job to update. Requeueing would redeliver this message forever.
+        logger.error("Dropping analysis request: %s", exc)
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
     except Exception:
         # Redis or RabbitMQ trouble, may work later, so put it back.
         logger.exception("Temporary error, requeueing analysis request")

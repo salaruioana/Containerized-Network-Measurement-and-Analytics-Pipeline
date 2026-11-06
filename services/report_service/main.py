@@ -38,6 +38,9 @@ from aic_common.s3 import (
 )
 
 from aic_common.redis_state import (
+    InvalidJobTransition,
+    JobNotFound,
+    get_job,
     get_redis_client,
     set_job_fields,
     set_job_status,
@@ -95,6 +98,11 @@ def process_message(payload: dict, redis_client: redis.Redis, s3_client) -> None
     if result.measurement_id != measurement_id:
         raise ValueError("Inconsistent measurement_id in analysis result")
     result_dict = result.model_dump(exclude_none=True)
+
+    # Check the job before writing: a message for an unknown job must not
+    # overwrite the measurement's report with a job_id nobody can query.
+    if not get_job(redis_client, job_id):
+        raise JobNotFound(f"Job {job_id} does not exist")
 
     report = build_report(job_id, measurement_id, result_dict)
 
@@ -155,6 +163,11 @@ def handle_message(
     except ReportStorageError:
         # Failure status was recorded in Redis; ACK so message is not redelivered
         ch.basic_ack(delivery_tag=method.delivery_tag)
+
+    except (JobNotFound, InvalidJobTransition) as exc:
+        # Retrying cannot fix a missing job or a job that has moved on.
+        logger.error("Dropping analysis.completed message: %s", exc)
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
     except Exception:
         logger.exception("Report processing failed")

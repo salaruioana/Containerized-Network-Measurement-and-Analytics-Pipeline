@@ -101,3 +101,104 @@ For Workflow A, `analysis` and `threshold_ms` are dropped even if the client
 sent them, so a store-only job never leads to a report. The storage service
 chooses between A and B by the `analyze` flag. `timestamp` is always set: the
 client's value normalized to UTC (`…Z`), or the time of arrival.
+
+## Queues and messages
+
+All four queues are durable and every message is persistent (`delivery_mode=2`),
+so queued work survives a broker restart. Each consumer declares all queues
+from `aic_common.contract.Queues` on startup; declaring is idempotent, so the
+start order does not matter. Consumers use manual acks with `prefetch_count=1`
+and acknowledge only after their writes (and their publish) succeeded.
+
+| Queue | Producer | Consumer | Body |
+| --- | --- | --- | --- |
+| `measurement.created` | gateway | storage | see "Messages published by the gateway" above |
+| `measurement.analysis.requested` | storage (B), gateway (C) | analytics | `job_id`, `measurement_id`, `analysis`, [`threshold_ms`]; same shape from both producers |
+| `analysis.completed` | analytics | report | `job_id` plus the fields of `AnalyticsResult`, flat and without null fields (see example) |
+| `measurement.failed` | storage (optional) | nobody | `job_id`, `measurement_id`, `status: failed_measurement_storage`, `error` |
+
+Example `analysis.completed` body (Workflow B with the assignment's samples):
+
+```json
+{"job_id": "job-…", "measurement_id": "m-…", "metric": "latency", "unit": "ms",
+ "sample_count": 5, "average_latency_ms": 17.4, "min_latency_ms": 9, "max_latency_ms": 45,
+ "jitter_ms": 18.0, "threshold_ms": 30, "anomaly_detected": true, "quality": "critical"}
+```
+
+`packet_loss_percent` is present only when the raw measurement has both packet
+counts. A consumer subscribes to one queue and publishes to at most one; only
+the storage service additionally publishes failures to the error queue.
+
+### Acknowledgement rules
+
+| Outcome | Storage | Analytics | Report |
+| --- | --- | --- | --- |
+| Success | ack | ack | ack |
+| Malformed message (bad JSON, missing or invalid ids) | nack, no requeue | nack, no requeue | nack, no requeue |
+| Work failed and the `failed_*` status is recorded | ack | ack | ack |
+| Job does not exist | recreates the job, continues | nack, no requeue | nack, no requeue |
+| Redis or broker temporarily unavailable | nack, requeue | nack, requeue | nack, requeue |
+
+A dropped message (nack without requeue) is discarded and logged; there is no
+dead-letter queue. A failure that retrying cannot fix is never requeued, so a
+broken message cannot loop forever.
+
+## Redis
+
+Redis runs with append-only persistence on a volume. Both record types are
+hashes; services write single fields (`HSET`) and never read, modify and write
+back a whole record.
+
+### `job:<job_id>`
+
+| Field | Written by | Values |
+| --- | --- | --- |
+| `measurement_id` | gateway (creates the hash) | `m-…` |
+| `status` | gateway: `queued`; storage: `stored`, `completed` (A), `failed_measurement_storage`; analytics: `analyzed`, `failed_analysis`; report: `completed` (B, C), `failed_report_storage` | see `JobStatus` |
+| `report_id` | report | `r-…`, set after the report object exists |
+
+The job never holds a copy of the analysis; the gateway reads `result` from the
+report on each `GET /jobs/{job_id}`.
+
+**Status guard.** Status changes go through `aic_common.redis_state.set_job_status`,
+which runs a Lua script: the check and the write happen atomically in Redis. A
+transition is applied only from an allowed previous status; setting the current
+status again is a no-op, so redelivered messages are harmless and a job never
+moves backwards (e.g. `completed` back to `analyzed`).
+
+| New status | Allowed from |
+| --- | --- |
+| `stored` | `queued` |
+| `analyzed` | `queued` (C), `stored` (B) |
+| `completed` | `queued` (A), `stored`, `analyzed` (B, C) |
+| `failed_measurement_storage` | `queued` |
+| `failed_analysis` | `queued`, `stored` |
+| `failed_report_storage` | `analyzed` |
+
+### `meas:<measurement_id>`
+
+Written only by the storage service, after the raw object exists. Fields:
+`measurement_id`, `source_host`, `target_host`, `metric`, `timestamp`,
+`object_path` (e.g. `measurements/h1-h2/m-….json`) and `status` (`stored`).
+Read by the gateway (`GET /measurements/{id}`, existence check for Workflow C)
+and by analytics (`object_path`, to find the raw object).
+
+## Object storage (Garage)
+
+| Bucket | Key | Content | Writer | Readers |
+| --- | --- | --- | --- | --- |
+| `measurements` | `<source_host>-<target_host>/<measurement_id>.json` | raw measurement: `measurement_id`, `source_host`, `target_host`, `metric`, `values_ms`, `timestamp`, [`unit`], [`packets_sent`], [`packets_received`] | storage | analytics |
+| `reports` | `r-<id>.json` | `{report_id, job_id, measurement_id, result}`, `result` as in `analysis.completed` without `job_id` | report | gateway |
+| `errors` | none | created by `garage-init` (recommended by the assignment) but not used: failures are recorded as `failed_*` statuses, and most of them happen when Garage itself is down | | |
+
+Both keys are derived from the ids, so a redelivered message overwrites the
+same object instead of creating a second one. A measurement has exactly one
+report; a new analysis overwrites it and the report's `job_id` names the job
+that wrote it last. CSV is rendered by the gateway on read and never stored.
+
+## Configuration and logging
+
+Every service reads its configuration from the environment (table in the
+README); nothing is hard-coded. Every log line about a message names its
+`job_id`, so `docker compose logs | grep <job_id>` follows one job through all
+four services.
