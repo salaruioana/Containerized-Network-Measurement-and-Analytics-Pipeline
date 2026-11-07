@@ -6,7 +6,7 @@ job state in Redis and raw measurements and reports in Garage (S3). The fixed in
 
 | Document | Content |
 |---|---|
-| [`report.pdf`](report.pdf) | The report: system, decisions, tests and evidence (max. 10 pages) |
+| [`report.pdf`](report.pdf) | The report: system, decisions, tests and evidence (max. 10 pages); source in [`documentation/report/report.md`](documentation/report/report.md), rebuilt with `documentation/report/build_report.py` |
 | [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md) | Components, message flow, who writes which state |
 | [`documentation/INTERFACES.md`](documentation/INTERFACES.md) | Our design: validation, messages, Redis keys, object keys, ack rules |
 | [`evidence/`](evidence/README.md) | Command outputs and screenshots behind the report, with a checklist |
