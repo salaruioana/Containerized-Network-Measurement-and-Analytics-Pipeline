@@ -4,34 +4,28 @@ $ docker compose stop report-service
  Container measurement-pipeline-report-service-1 Stopped 
 
 $ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements/analyze' -H 'Content-Type: application/json' -d @evidence/requests/workflow-b.json
-{"job_id":"job-ad7810a2b40a47c9ae3f91c856402be1","measurement_id":"m-9b1e4fe5b12e417593ede7c9120b7597","status":"queued"}
+{"job_id":"job-5f6ed5fca654450697904ceb42fd3b75","measurement_id":"m-bac32d710bb04799a5c3e159a12a879e","status":"queued"}
 HTTP 202
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-5f6ed5fca654450697904ceb42fd3b75'
+{"job_id":"job-5f6ed5fca654450697904ceb42fd3b75","measurement_id":"m-bac32d710bb04799a5c3e159a12a879e","status":"analyzed"}
+HTTP 200
 $ docker compose stop garage
  Container measurement-pipeline-garage-1 Stopping 
  Container measurement-pipeline-garage-1 Stopped 
 
-$ docker compose start report-service
- Container measurement-pipeline-garage-1 Starting 
- Container measurement-pipeline-garage-1 Started 
- Container measurement-pipeline-garage-1 Waiting 
- Container measurement-pipeline-garage-1 Healthy 
- Container measurement-pipeline-garage-init-1 Starting 
- Container measurement-pipeline-garage-init-1 Started 
- Container measurement-pipeline-rabbitmq-1 Waiting 
- Container measurement-pipeline-redis-1 Waiting 
- Container measurement-pipeline-garage-init-1 Waiting 
- Container measurement-pipeline-redis-1 Healthy 
- Container measurement-pipeline-rabbitmq-1 Healthy 
- Container measurement-pipeline-garage-init-1 Exited 
+# --no-deps: a plain 'start' would also start Garage, a dependency of the report service.
+$ docker compose up -d --no-deps report-service
  Container measurement-pipeline-report-service-1 Starting 
  Container measurement-pipeline-report-service-1 Started 
 
-$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-ad7810a2b40a47c9ae3f91c856402be1'
-{"job_id":"job-ad7810a2b40a47c9ae3f91c856402be1","measurement_id":"m-9b1e4fe5b12e417593ede7c9120b7597","status":"completed","report_id":"r-9b1e4fe5b12e417593ede7c9120b7597","result":{"measurement_id":"m-9b1e4fe5b12e417593ede7c9120b7597","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-5f6ed5fca654450697904ceb42fd3b75'
+{"job_id":"job-5f6ed5fca654450697904ceb42fd3b75","measurement_id":"m-bac32d710bb04799a5c3e159a12a879e","status":"failed_report_storage"}
 HTTP 200
-$ docker compose logs --no-color report-service | grep 'job-ad7810a2b40a47c9ae3f91c856402be1'
-report-service-1  | 2026-11-06 22:35:51,427 INFO report-service: Received analysis.completed for job job-ad7810a2b40a47c9ae3f91c856402be1
-report-service-1  | 2026-11-06 22:35:51,444 INFO report-service: Job job-ad7810a2b40a47c9ae3f91c856402be1 completed
+$ docker compose logs --no-color report-service | grep 'job-5f6ed5fca654450697904ceb42fd3b75'
+report-service-1  | 2026-11-06 23:48:43,767 INFO report-service: Received analysis.completed for job job-5f6ed5fca654450697904ceb42fd3b75
+report-service-1  | 2026-11-06 23:48:57,215 ERROR report-service: Could not store report r-bac32d710bb04799a5c3e159a12a879e for job job-5f6ed5fca654450697904ceb42fd3b75
 
 $ docker compose start garage
+ Container measurement-pipeline-garage-1 Starting 
+ Container measurement-pipeline-garage-1 Started 
 

@@ -11,6 +11,9 @@
 #   bash scripts/collect_evidence.sh state     # RabbitMQ queues, buckets and objects, Redis, logs of one job
 #   bash scripts/collect_evidence.sh drills    # stages, 503, failure statuses, redelivery, durability, replicas
 #                                              # (stops, starts and restarts containers)
+#   bash scripts/collect_evidence.sh drill <name>  # one drill: stages, 503, failed-measurement-storage,
+#                                              # failed-analysis, failed-report-storage, redelivery,
+#                                              # durability, replicas
 #   bash scripts/collect_evidence.sh tests     # unit tests and end-to-end tests (needs pytest on the host)
 #   bash scripts/collect_evidence.sh k8s-apply # kubectl apply and wait (images loaded with `make k8s-images`)
 #   bash scripts/collect_evidence.sh k8s       # needs, in another terminal:
@@ -194,10 +197,8 @@ state() {
   ev $f "$DC exec -T redis redis-cli HGETALL meas:$ma"
 }
 
-drills() {
-  wait_for_gateway
-  local f j m
-
+drill_stages() {
+  local f j
   f=drills/stages.txt
   note $f "Each status names a stage: hold analytics and report, then start them one by one."
   ev $f "$DC stop analytics-service report-service"
@@ -213,7 +214,10 @@ drills() {
   ev $f "$DC start report-service"
   wait_for "$j" completed
   get $f "/jobs/$j"
+}
 
+drill_503() {
+  local f
   f=api/errors.txt
   note $f "503: RabbitMQ is down. The job is deleted again, so the number of job keys does not change."
   ev $f "$DC exec -T redis sh -c \"redis-cli --scan --pattern 'job:*' | wc -l\""
@@ -223,7 +227,10 @@ drills() {
   ev $f "$DC start rabbitmq"
   wait_for_rabbitmq
   sleep 8   # consumers reconnect every 5 s
+}
 
+drill_failed_measurement_storage() {
+  local f j
   f=drills/failed-measurement-storage.txt
   note $f "Garage is down while a measurement is stored. Expected: failed_measurement_storage."
   ev $f "$DC stop garage"
@@ -233,7 +240,10 @@ drills() {
   get $f "/jobs/$j"
   ev $f "$DC logs --no-color storage-service | grep '$j'"
   ev $f "$DC start garage"
+}
 
+drill_failed_analysis() {
+  local f j m
   f=drills/failed-analysis.txt
   note $f "An analysis the service cannot compute (unknown metric). Expected: failed_analysis."
   post $f /measurements $REQ/workflow-a.json
@@ -244,20 +254,28 @@ drills() {
   wait_for "$j" 'failed_.*|completed'
   get $f "/jobs/$j"
   ev $f "$DC logs --no-color analytics-service | grep '$j'"
+}
 
+drill_failed_report_storage() {
+  local f j
   f=drills/failed-report-storage.txt
   note $f "Garage goes down after the analysis, before the report is written. Expected: failed_report_storage."
   ev $f "$DC stop report-service"
   post $f /measurements/analyze $REQ/workflow-b.json
   j=$(field $f job_id)
   wait_for "$j" analyzed
+  get $f "/jobs/$j"
   ev $f "$DC stop garage"
-  ev $f "$DC start report-service"
+  note $f "--no-deps: a plain 'start' would also start Garage, a dependency of the report service."
+  ev $f "$DC up -d --no-deps report-service"
   wait_for "$j" 'failed_.*|completed'
   get $f "/jobs/$j"
   ev $f "$DC logs --no-color report-service | grep '$j'"
   ev $f "$DC start garage"
+}
 
+drill_redelivery() {
+  local f j m
   f=drills/redelivery.txt
   note $f "At-least-once: storage exits after writing but before the ack; RabbitMQ redelivers."
   note $f "Expected: the job completes once, and the bucket holds one object for the measurement."
@@ -265,11 +283,16 @@ drills() {
   post $f /measurements $REQ/workflow-a.json
   j=$(field $f job_id); m=$(field $f measurement_id)
   wait_for "$j" 'completed|failed_.*'
+  sleep 15   # Docker restarts the container; it reconnects and gets the message again
   get $f "/jobs/$j"
+  ev $f "docker inspect --format 'RestartCount={{.RestartCount}}' \$($DC ps -q storage-service)"
   ev $f "$DC logs --no-color storage-service | grep -E 'DRILL|$j'"
   ev $f "$LIST_BUCKETS | grep -c '$m'"
   ev $f "$DC up -d storage-service"
+}
 
+drill_durability() {
+  local f j m
   f=redis/durability.txt
   note $f "Restarting Redis, Garage, and the whole stack keeps jobs, measurements and reports."
   post $f /measurements/analyze $REQ/workflow-b.json
@@ -292,7 +315,10 @@ drills() {
   ev $f "$DC up -d"
   wait_for_gateway
   get $f "/jobs/$j"
+}
 
+drill_replicas() {
+  local f
   f=compose/replicas.txt
   note $f "Two analytics replicas share measurement.analysis.requested; results do not change."
   ev $f "$DC up -d --scale analytics-service=2"
@@ -302,6 +328,18 @@ drills() {
   ev $f "$PY scripts/measurement_simulator.py --config $REQ/simulator.yaml --api $API"
   sleep 5
   ev $f "$DC logs --no-color analytics-service | grep ' analyzed ' | tail -n 20"
+}
+
+drills() {
+  wait_for_gateway
+  drill_stages
+  drill_503
+  drill_failed_measurement_storage
+  drill_failed_analysis
+  drill_failed_report_storage
+  drill_redelivery
+  drill_durability
+  drill_replicas
 }
 
 tests() {
@@ -351,9 +389,10 @@ case "${1:-}" in
   api) api ;;
   state) state ;;
   drills) drills ;;
+  drill) wait_for_gateway; "drill_${2//-/_}" ;;
   tests) tests ;;
   k8s-apply) k8s_apply ;;
   k8s) k8s ;;
   compose) up; api; state; drills ;;
-  *) sed -n '2,22p' "$0"; exit 2 ;;
+  *) sed -n '2,25p' "$0"; exit 2 ;;
 esac

@@ -13,41 +13,48 @@ $ docker compose -f docker-compose.yml -f evidence/requests/drill-crash-before-a
  Container measurement-pipeline-redis-1 Waiting 
  Container measurement-pipeline-garage-init-1 Waiting 
  Container measurement-pipeline-rabbitmq-1 Waiting 
- Container measurement-pipeline-rabbitmq-1 Healthy 
  Container measurement-pipeline-redis-1 Healthy 
+ Container measurement-pipeline-rabbitmq-1 Healthy 
  Container measurement-pipeline-garage-init-1 Exited 
  Container measurement-pipeline-storage-service-1 Starting 
  Container measurement-pipeline-storage-service-1 Started 
 
 $ curl -s -w '\nHTTP %{http_code}' -X POST 'http://localhost:8080/measurements' -H 'Content-Type: application/json' -d @evidence/requests/workflow-a.json
-{"job_id":"job-afa72e30439048c786157b2de205f383","measurement_id":"m-326725265a8c448bb27622106354f904","status":"queued"}
+{"job_id":"job-426904fcbd3c439b9c013ef28cc746f2","measurement_id":"m-25a2e1e3779b4180b75198a08656a35c","status":"queued"}
 HTTP 202
-$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-afa72e30439048c786157b2de205f383'
-{"job_id":"job-afa72e30439048c786157b2de205f383","measurement_id":"m-326725265a8c448bb27622106354f904","status":"completed"}
+$ curl -s -w '\nHTTP %{http_code}' 'http://localhost:8080/jobs/job-426904fcbd3c439b9c013ef28cc746f2'
+{"job_id":"job-426904fcbd3c439b9c013ef28cc746f2","measurement_id":"m-25a2e1e3779b4180b75198a08656a35c","status":"completed"}
 HTTP 200
-$ docker compose logs --no-color storage-service | grep -E 'DRILL|job-afa72e30439048c786157b2de205f383'
-storage-service-1  | 2026-11-06 22:35:57,875 INFO storage-service: Consumed storage job job-afa72e30439048c786157b2de205f383 for measurement m-326725265a8c448bb27622106354f904
-storage-service-1  | 2026-11-06 22:35:57,882 INFO storage-service: Stored raw measurement m-326725265a8c448bb27622106354f904 at measurements/h1-h2/m-326725265a8c448bb27622106354f904.json (job job-afa72e30439048c786157b2de205f383)
-storage-service-1  | 2026-11-06 22:35:57,892 INFO storage-service: Saved metadata in Redis for m-326725265a8c448bb27622106354f904 at meas:m-326725265a8c448bb27622106354f904 (job job-afa72e30439048c786157b2de205f383)
-storage-service-1  | 2026-11-06 22:35:57,892 INFO storage-service: Marked job job-afa72e30439048c786157b2de205f383 as completed
-storage-service-1  | 2026-11-06 22:35:57,892 WARNING storage-service: DRILL: Simulating container crash before ACK for job job-afa72e30439048c786157b2de205f383 (exiting without ACK)
+$ docker inspect --format 'RestartCount={{.RestartCount}}' $(docker compose ps -q storage-service)
+RestartCount=1
 
-$ docker compose exec -T api-gateway python - < scripts/list_buckets.py | grep -c 'm-326725265a8c448bb27622106354f904'
+$ docker compose logs --no-color storage-service | grep -E 'DRILL|job-426904fcbd3c439b9c013ef28cc746f2'
+storage-service-1  | 2026-11-06 23:49:16,418 INFO storage-service: Consumed storage job job-426904fcbd3c439b9c013ef28cc746f2 for measurement m-25a2e1e3779b4180b75198a08656a35c
+storage-service-1  | 2026-11-06 23:49:16,424 INFO storage-service: Stored raw measurement m-25a2e1e3779b4180b75198a08656a35c at measurements/h1-h2/m-25a2e1e3779b4180b75198a08656a35c.json (job job-426904fcbd3c439b9c013ef28cc746f2)
+storage-service-1  | 2026-11-06 23:49:16,425 INFO storage-service: Saved metadata in Redis for m-25a2e1e3779b4180b75198a08656a35c at meas:m-25a2e1e3779b4180b75198a08656a35c (job job-426904fcbd3c439b9c013ef28cc746f2)
+storage-service-1  | 2026-11-06 23:49:16,426 INFO storage-service: Marked job job-426904fcbd3c439b9c013ef28cc746f2 as completed
+storage-service-1  | 2026-11-06 23:49:16,426 WARNING storage-service: DRILL: Simulating container crash before ACK for job job-426904fcbd3c439b9c013ef28cc746f2 (exiting without ACK)
+storage-service-1  | 2026-11-06 23:49:17,973 INFO storage-service: Consumed storage job job-426904fcbd3c439b9c013ef28cc746f2 for measurement m-25a2e1e3779b4180b75198a08656a35c
+storage-service-1  | 2026-11-06 23:49:17,980 INFO storage-service: Stored raw measurement m-25a2e1e3779b4180b75198a08656a35c at measurements/h1-h2/m-25a2e1e3779b4180b75198a08656a35c.json (job job-426904fcbd3c439b9c013ef28cc746f2)
+storage-service-1  | 2026-11-06 23:49:17,982 INFO storage-service: Saved metadata in Redis for m-25a2e1e3779b4180b75198a08656a35c at meas:m-25a2e1e3779b4180b75198a08656a35c (job job-426904fcbd3c439b9c013ef28cc746f2)
+storage-service-1  | 2026-11-06 23:49:17,982 INFO storage-service: Job job-426904fcbd3c439b9c013ef28cc746f2 is already completed (idempotent redelivery)
+
+$ docker compose exec -T api-gateway python - < scripts/list_buckets.py | grep -c 'm-25a2e1e3779b4180b75198a08656a35c'
 1
 
 $ docker compose up -d storage-service
+ Container measurement-pipeline-redis-1 Running 
  Container measurement-pipeline-garage-1 Running 
  Container measurement-pipeline-rabbitmq-1 Running 
- Container measurement-pipeline-redis-1 Running 
  Container measurement-pipeline-storage-service-1 Recreate 
  Container measurement-pipeline-storage-service-1 Recreated 
  Container measurement-pipeline-garage-1 Waiting 
  Container measurement-pipeline-garage-1 Healthy 
  Container measurement-pipeline-garage-init-1 Starting 
  Container measurement-pipeline-garage-init-1 Started 
+ Container measurement-pipeline-redis-1 Waiting 
  Container measurement-pipeline-garage-init-1 Waiting 
  Container measurement-pipeline-rabbitmq-1 Waiting 
- Container measurement-pipeline-redis-1 Waiting 
  Container measurement-pipeline-redis-1 Healthy 
  Container measurement-pipeline-rabbitmq-1 Healthy 
  Container measurement-pipeline-garage-init-1 Exited 
