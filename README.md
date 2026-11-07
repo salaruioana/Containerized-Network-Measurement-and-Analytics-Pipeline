@@ -120,8 +120,6 @@ bash scripts/collect_evidence.sh k8s             # with `make k8s-forward` runni
 
 ## Contributing
 
-- One branch per issue; a merge request into `main` with at least one reviewer, ideally the
-  owner of the neighbouring service. The description contains `Closes #<issue>`.
 - Unit tests live in `services/tests/` and must pass (`cd services && pytest`); end-to-end tests
   live in `tests/` and run against a running stack.
 - Shared names (queues, buckets, statuses, id prefixes) come from `aic_common.contract`; shared
