@@ -311,8 +311,10 @@ What you should see: average 12.2, min 10, max 15, jitter 1.8, threshold 25, no 
 unknown analysis (`evidence/requests/analysis-unknown.json`) gives `failed_analysis`. To watch the
 `analyzed` status, stop the report service first (`docker compose stop report-service`), run
 Workflow C, check the job, then start it again. For two workers:
-`docker compose up -d --scale analytics-service=2`, run the ping script, and grep the logs for
-` analyzed ` to see both containers taking turns. The calculations alone are tested with
+`docker compose up -d --scale analytics-service=2`, run the ping script, and count the analyses per container with
+`docker compose logs --no-color --since 1m analytics-service | grep ' analyzed ' | cut -d' ' -f1 | sort | uniq -c`.
+Do not use `tail` on these logs: Compose prints them container by container, so `tail` only
+shows the last container. The calculations alone are tested with
 `cd services && pytest tests/test_qos.py`.
 
 ### Report Service (Ioana)
@@ -347,5 +349,5 @@ measurement and report are still there. After `docker compose down -v` they are 
 The RabbitMQ management UI is available with `make up-dev` at `http://localhost:15672`
 (user `aic`, password `aic-demo-rabbitmq-pw`). On Minikube:
 `kubectl get pods,deployments,services,pvc,jobs -n aic`, two replicas for gateway and
-analytics, and `kubectl logs -n aic -l app=analytics-service --prefix --tail=-1 | grep ' analyzed '`
+analytics, and `kubectl logs -n aic -l app=analytics-service --prefix --tail=-1 | grep ' analyzed ' | cut -d' ' -f1 | sort | uniq -c`
 shows both pods working.

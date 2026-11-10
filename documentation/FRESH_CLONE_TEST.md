@@ -249,10 +249,14 @@ docker compose up -d --scale analytics-service=2
 sleep 10
 python3 scripts/measurement_simulator.py --config evidence/requests/simulator.yaml --api $API
 sleep 3
-docker compose logs --no-color analytics-service | grep ' analyzed ' | tail -n 8
+docker compose logs --no-color --since 1m analytics-service | grep ' analyzed '
+docker compose logs --no-color --since 1m analytics-service | grep ' analyzed ' | cut -d' ' -f1 | sort | uniq -c
 ```
 
-Expect: lines from both `analytics-service-1` and `analytics-service-2`. Scale back afterwards:
+Expect: the 6 analyses of this run split between `analytics-service-1` and
+`analytics-service-2` (typically 3 / 3); the second command counts them per container. Compose
+prints the logs container by container, not in time order, so do not cut the list with `tail`:
+that would hide the other container. Scale back afterwards:
 `docker compose up -d --scale analytics-service=1`.
 
 ## A10. Failure statuses (optional, quick)
@@ -358,7 +362,12 @@ minikube ssh "curl -s localhost:30080/health"; echo  # the NodePort, from inside
 
 ## B4. End-to-end tests and a workflow on the cluster
 
+The port-forward from B3 must still be running in terminal 3, and `API` must point at it in
+**this** shell (it still says `localhost:8080` from part A otherwise, and Compose is down now):
+
 ```bash
+API=http://127.0.0.1:18080
+curl -s $API/health; echo                            # must answer before you go on
 (cd tests && API_BASE_URL=$API pytest -v)            # expect: 20 passed
 B=$(post /measurements/analyze evidence/requests/workflow-b.json); JOB_B=$(echo "$B" | jget job_id)
 sleep 2; show /jobs/$JOB_B                           # expect: completed, 17.4 / 9 / 45 / critical
@@ -370,14 +379,14 @@ python3 scripts/measurement_simulator.py --config evidence/requests/simulator.ya
 ## B5. Replicas, logs and state on the cluster
 
 ```bash
-kubectl logs -n aic -l app=analytics-service --prefix --tail=-1 | grep ' analyzed ' | tail -n 10
+kubectl logs -n aic -l app=analytics-service --prefix --tail=-1 | grep ' analyzed ' | cut -d' ' -f1 | sort | uniq -c
 kubectl logs -n aic deploy/storage-service --tail=10
 kubectl logs -n aic deploy/report-service --tail=10
 kubectl exec -n aic deploy/redis -- redis-cli HGETALL job:$JOB_B
 kubectl exec -i -n aic deploy/api-gateway -- python - < scripts/list_buckets.py
 ```
 
-Expect: analyses from **both** analytics pods (two different pod names). The gateway replicas
+Expect: the first command lists **two** analytics pods with a number of analyses each. The gateway replicas
 both run, but the port-forward pins one pod, so you see traffic on one of them only; that is how
 port-forward works (report §6).
 
@@ -411,7 +420,7 @@ minikube stop
 | 400 / 404 / 503 | as listed; job count unchanged on 503 |
 | Second analysis | same `report_id`, one object, latest `job_id`; 0 CSV objects |
 | Redis | `appendonly yes`; job hash has no analysis |
-| Replicas (Compose) | both analytics containers analyze |
+| Replicas (Compose) | both analytics containers analyze (count per container) |
 | Persistence | survives restart and `down`/`up`; 404 after `down -v` |
 | Minikube deploy | pods running, 2 replicas, 4 PVCs bound, `garage-init` complete |
 | E2E tests on Minikube | 20 passed |
