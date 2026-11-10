@@ -39,6 +39,11 @@
 <text x="510.0" y="124.0" text-anchor="middle" font-size="10" fill="#333">B</text>
 <path d="M190,156 L190,182 L592,182 L592,158" fill="none" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
 <text x="198" y="178" text-anchor="start" font-size="10" fill="#333">publish (C): analyze a stored measurement</text>
+<rect x="290" y="46" width="126" height="36" rx="16" fill="#FFF3DC" stroke="#C98400" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="353.0" y="61.0" text-anchor="middle" font-size="10.5" fill="#0B1F44">measurement.failed</text>
+<text x="353.0" y="74.0" text-anchor="middle" font-size="9" fill="#666">optional · no consumer</text>
+<line x1="406" y1="103" x2="406" y2="84" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="410" y="97" text-anchor="start" font-size="10" fill="#333">failure</text>
 <rect x="470" y="22" width="250" height="44" rx="6" fill="#E6F5EA" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="595.0" y="41.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#0B1F44">Garage S3 · bucket measurements</text>
 <text x="595.0" y="55.0" text-anchor="middle" font-size="10.5" fill="#0B1F44">raw JSON, one object per id</text>

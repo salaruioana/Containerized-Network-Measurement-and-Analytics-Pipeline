@@ -18,7 +18,7 @@ The system receives network measurements over HTTP and processes them asynchrono
 
 ![Architecture](architecture.svg)
 
-**Fig. 1 – Architecture.** Solid arrows: HTTP and messages; A, B, C name the workflow that uses the edge. Dashed arrows: state access. Each consumer reads exactly one queue and publishes to at most one; the gateway publishes to `measurement.created` (A, B) or directly to `measurement.analysis.requested` (C).
+**Fig. 1 – Architecture.** Solid arrows: HTTP and messages; A, B, C name the workflow that uses the edge. Dashed arrows: state access. Each consumer reads exactly one queue and publishes to at most one; the gateway publishes to `measurement.created` (A, B) or directly to `measurement.analysis.requested` (C). Dashed outline: the optional error queue `measurement.failed`, to which the storage service publishes failed writes; it has no consumer.
 
 | State | Where | Written by | Read by |
 |---|---|---|---|
@@ -98,7 +98,7 @@ The three workflows are three paths through one state machine: **A** (store) `qu
 
 - One multi-stage Dockerfile: a base stage with the dependencies and the shared package `aic_common`, and four targets that add one service each → four images `aic/<service>:local`, one process per container, running as a non-root user. Only the gateway publishes a port (8080).
 - Healthchecks for RabbitMQ, Redis, Garage and the gateway; the services start only when the backing services are healthy and the one-shot `garage-init` container has created the buckets (idempotently, through Garage's admin API). Garage runs in single-node mode and imports the shared S3 key from the environment; the services use a provider-agnostic `boto3` client.
-- Named volumes for Redis, Garage (metadata, data) and RabbitMQ. All credentials, hosts and ports come from `.env`; the Compose file refuses to start without them. `docker compose down` keeps all data, `down -v` resets it.
+- Named volumes for Redis, Garage (metadata, data) and RabbitMQ. All credentials, hosts and ports come from the environment: `.env` if present, otherwise demo defaults in the Compose file (the values of `.env.example`), so a fresh clone starts with `docker compose up --build` alone. `docker compose down` keeps all data, `down -v` resets it.
 
 ### 4.2 Kubernetes (Minikube)
 

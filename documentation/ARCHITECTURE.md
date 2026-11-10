@@ -11,6 +11,7 @@ flowchart TD
             q1(["measurement.created"])
             q2(["measurement.analysis.requested"])
             q3(["analysis.completed"])
+            q4(["measurement.failed<br/><i>optional · no consumer</i>"])
         end
 
         st["<b>Measurement Storage Service</b><br/>queue consumer"]
@@ -33,6 +34,7 @@ flowchart TD
     q2 --> an
     an -->|"publish result"| q3
     q3 --> rp
+    st -->|"publish on failure"| q4
 
     %% state access (dotted, grey)
     gw -.->|"create / read job<br/>read meta"| redis
@@ -48,14 +50,16 @@ flowchart TD
     classDef queue fill:#FFF3DC,stroke:#C98400,color:#3D2A00
     classDef store fill:#E6F5EA,stroke:#2E8B57,color:#0E3320
     classDef ext fill:#F2F2F2,stroke:#808080,color:#222222
+    classDef errq fill:#FFF3DC,stroke:#C98400,color:#3D2A00,stroke-dasharray:4 3
     class gw,st,an,rp svc
     class q1,q2,q3 queue
+    class q4 errq
     class redis,bm,br store
     class client ext
-    linkStyle 8,9,10,11,12,13,14,15 stroke:#8a8a8a
+    linkStyle 9,10,11,12,13,14,15,16 stroke:#8a8a8a
 ```
 
-**Legend:** solid arrows = messages (HTTP and RabbitMQ), dotted grey arrows = state reads/writes. (A), (B), (C) = the workflow that uses the edge.
+**Legend:** solid arrows = messages (HTTP and RabbitMQ), dotted grey arrows = state reads/writes. (A), (B), (C) = the workflow that uses the edge. The dashed queue `measurement.failed` is the optional error queue: the storage service publishes failed writes to it, nothing consumes it.
 
 **Job paths:** Workflow A = `queued → completed`, B = `queued → stored → analyzed → completed`, C = `queued → analyzed → completed`.
 
