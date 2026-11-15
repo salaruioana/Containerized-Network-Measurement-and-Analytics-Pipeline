@@ -1,0 +1,39 @@
+# Configuration for measurement_simulator.py.
+#
+# The simulator plays the network hosts. In each round, each source host pings
+# each of its targets. Each ping result goes to the API as one latency
+# measurement.
+
+# Measurement API base URL. The --api option overrides it.
+# Port-forward: http://127.0.0.1:8090.
+# Node port: http://<minikube ip>:<kourier http2 nodePort>.
+api: http://127.0.0.1:8090
+
+# Host header, for an ingress that routes by hostname. Kourier does, so a
+# request without it answers 404. `kubectl get ksvc measurement-api` prints the
+# hostname of your service. Leave it empty when you call the API directly.
+host_header: measurement-api.default.example.com
+
+# Number of rounds. Use 0 to run until Ctrl-C.
+rounds: 10
+
+# Pause between two rounds, in seconds.
+interval_s: 5
+
+# Pings per measurement. This is the length of values_ms.
+samples: 10
+
+# Latency range in milliseconds. Set max above the analysis threshold
+# (default 30) to get some anomalies.
+latency_ms:
+  min: 5
+  max: 40
+
+# Each source host and the hosts it pings. Names must match [A-Za-z0-9._-]+.
+hosts:
+  h1: [h2, h3]
+  h2: [h3]
+
+# false: send to POST /measurements (Workflow A).
+# true:  send to POST /measurements/analyze (Workflow B).
+analyze: false

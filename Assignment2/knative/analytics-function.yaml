@@ -1,0 +1,4 @@
+# Knative Service for the analytics function. Private. Its trigger delivers
+# `measurement.analysis.requested`.
+#
+# Empty on purpose.

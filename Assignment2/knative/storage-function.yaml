@@ -1,0 +1,4 @@
+# Knative Service for the storage function. Private: only the broker calls it.
+# Its trigger delivers `measurement.created`.
+#
+# Empty on purpose.

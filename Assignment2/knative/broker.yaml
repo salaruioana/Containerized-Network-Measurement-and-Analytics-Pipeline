@@ -1,0 +1,7 @@
+# Broker. A default MTChannelBasedBroker backed by InMemoryChannel, with the
+# retry and backoff of the delivery spec set. See §2.3.5.
+#
+# InMemoryChannel does not persist events and does not guarantee ordering. Plan
+# for a redelivered event and for an event that never arrives.
+#
+# Empty on purpose.

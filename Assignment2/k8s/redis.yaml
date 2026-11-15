@@ -1,0 +1,4 @@
+# Redis, for job state and measurement metadata. A PersistentVolumeClaim, a
+# Deployment or StatefulSet with append-only persistence, and a Service.
+#
+# Empty on purpose.

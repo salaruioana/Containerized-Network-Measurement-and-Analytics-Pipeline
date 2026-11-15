@@ -1,0 +1,11 @@
+# Triggers. One per consumer, each filtered on the exact CloudEvent type from
+# aic_common.contract.EventTypes, each with the function as its subscriber.
+#
+#   measurement.created             -> storage-function
+#   measurement.analysis.requested  -> analytics-function
+#   analysis.completed              -> report-function
+#
+# A filter compares the type byte for byte. A typo still answers 202 at the
+# broker and routes the event nowhere.
+#
+# Empty on purpose.

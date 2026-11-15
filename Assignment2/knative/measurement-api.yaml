@@ -1,0 +1,7 @@
+# Knative Service for the measurement API. The only public one: clients reach it
+# through Kourier, which routes by the Host header.
+#
+# It needs the Redis host, the S3 endpoint and credentials, and BROKER_URL. Use
+# `imagePullPolicy: Never` with a `dev.local/` image.
+#
+# Empty on purpose.

@@ -1,0 +1,4 @@
+# Knative Service for the report function. Private. Its trigger delivers
+# `analysis.completed`.
+#
+# Empty on purpose.

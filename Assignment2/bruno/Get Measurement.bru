@@ -1,0 +1,23 @@
+meta {
+  name: Get Measurement
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/measurements/:measurementId
+  body: none
+  auth: none
+}
+
+headers {
+  Host: {{hostHeader}}
+}
+
+params:path {
+  measurementId: {{measurementId}}
+}
+
+assert {
+  res.status: eq 200
+}

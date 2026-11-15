@@ -1,0 +1,11 @@
+# Garage, the S3-compatible object store. A PersistentVolumeClaim, a Deployment
+# or StatefulSet pinned to dxflrs/garage:v2.3.0, a ConfigMap with garage.toml,
+# and a Service.
+#
+# A fresh node needs a cluster layout and an access key. Version 2.3.0 accepts
+# --single-node and --default-access-key for that bootstrap. The s3_region in
+# garage.toml must match S3_REGION, or every signed call fails.
+#
+# Create the 2 buckets from aic_common.contract.Buckets.
+#
+# Empty on purpose.

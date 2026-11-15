@@ -1,0 +1,23 @@
+meta {
+  name: Get Job
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/jobs/:jobId
+  body: none
+  auth: none
+}
+
+headers {
+  Host: {{hostHeader}}
+}
+
+params:path {
+  jobId: {{jobId}}
+}
+
+assert {
+  res.status: eq 200
+}
