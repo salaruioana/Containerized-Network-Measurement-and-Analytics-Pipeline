@@ -33,26 +33,40 @@ def job(client):
 def test_valid_workflow_b_transitions(job):
     assert set_job_status(job, "job-001", JobStatus.STORED) is True
     assert set_job_status(job, "job-001", JobStatus.ANALYZED) is True
-    assert set_job_status(job, "job-001", JobStatus.COMPLETED) is True
 
-    assert get_job(job, "job-001")["status"] == "completed"
+    assert complete_job_with_report(
+        job, "job-001", "r-001"
+    ) is True
+
+    result = get_job(job, "job-001")
+    assert result["status"] == "completed"
+    assert result["report_id"] == "r-001"
 
 
 def test_valid_workflow_a_transition(client):
     create_job(client, "job-a", "m-001")
 
-    assert set_job_status(client, "job-a", JobStatus.COMPLETED) is True
+    assert set_job_status(
+        client, "job-a", JobStatus.COMPLETED
+    ) is True
+
     assert get_job(client, "job-a")["status"] == "completed"
-
-
+    
+    
 def test_valid_workflow_c_transitions(client):
     create_job(client, "job-c", "m-001")
 
-    assert set_job_status(client, "job-c", JobStatus.ANALYZED) is True
-    assert set_job_status(client, "job-c", JobStatus.COMPLETED) is True
+    assert set_job_status(
+        client, "job-c", JobStatus.ANALYZED
+    ) is True
 
-    assert get_job(client, "job-c")["status"] == "completed"
+    assert complete_job_with_report(
+        client, "job-c", "r-001"
+    ) is True
 
+    result = get_job(client, "job-c")
+    assert result["status"] == "completed"
+    assert result["report_id"] == "r-001"
 
 def test_invalid_transition_is_rejected(job):
     with pytest.raises(InvalidJobTransition):
@@ -63,12 +77,16 @@ def test_invalid_transition_is_rejected(job):
 
 def test_completed_job_cannot_regress(job):
     set_job_status(job, "job-001", JobStatus.STORED)
-    set_job_status(job, "job-001", JobStatus.COMPLETED)
+    set_job_status(job, "job-001", JobStatus.ANALYZED)
+
+    complete_job_with_report(job, "job-001", "r-001")
 
     with pytest.raises(InvalidJobTransition):
         set_job_status(job, "job-001", JobStatus.STORED)
 
-    assert get_job(job, "job-001")["status"] == "completed"
+    result = get_job(job, "job-001")
+    assert result["status"] == "completed"
+    assert result["report_id"] == "r-001"
 
 
 def test_terminal_failure_cannot_be_overwritten(job):
@@ -195,3 +213,40 @@ def test_complete_job_with_report_rejects_invalid_transition(job):
         complete_job_with_report(
             job, "job-001", "r-001"
         )
+
+
+
+def test_analyzed_job_cannot_be_completed_without_report(job):
+    set_job_status(job, "job-001", JobStatus.ANALYZED)
+
+    with pytest.raises(InvalidJobTransition):
+        set_job_status(
+            job, "job-001", JobStatus.COMPLETED
+        )
+
+    assert get_job(job, "job-001")["status"] == "analyzed"
+
+
+def test_failed_report_job_cannot_be_completed_without_report(job):
+    set_job_status(job, "job-001", JobStatus.ANALYZED)
+    set_job_status(
+        job, "job-001", JobStatus.FAILED_REPORT_STORAGE
+    )
+
+    with pytest.raises(InvalidJobTransition):
+        set_job_status(
+            job, "job-001", JobStatus.COMPLETED
+        )
+
+    assert get_job(job, "job-001")["status"] == "failed_report_storage"
+
+
+def test_stored_job_cannot_be_completed_directly(job):
+    set_job_status(job, "job-001", JobStatus.STORED)
+
+    with pytest.raises(InvalidJobTransition):
+        set_job_status(
+            job, "job-001", JobStatus.COMPLETED
+        )
+
+    assert get_job(job, "job-001")["status"] == "stored"

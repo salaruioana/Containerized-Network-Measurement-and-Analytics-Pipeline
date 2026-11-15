@@ -22,14 +22,11 @@ ALLOWED_TRANSITIONS = {
         JobStatus.QUEUED,
     },
     JobStatus.ANALYZED: {
-        JobStatus.QUEUED,   # Workflow C
-        JobStatus.STORED,   # Workflow B
+        JobStatus.QUEUED,
+        JobStatus.STORED,
     },
     JobStatus.COMPLETED: {
-        JobStatus.QUEUED,   # Workflow A
-        JobStatus.STORED,
-        JobStatus.ANALYZED, # Workflows B and C
-        JobStatus.FAILED_REPORT_STORAGE,  # Retry succeeded
+        JobStatus.QUEUED,
     },
     JobStatus.FAILED_MEASUREMENT_STORAGE: {
         JobStatus.QUEUED,
