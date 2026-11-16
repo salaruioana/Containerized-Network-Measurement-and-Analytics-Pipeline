@@ -1,4 +1,4 @@
-"""Black-box tests for Workflows B and C.
+"""Black-box tests for Workflows B and C and for reports.
 
 Like the public suite, they only speak HTTP to the measurement API.
 
@@ -8,6 +8,9 @@ Like the public suite, they only speak HTTP to the measurement API.
 """
 
 from __future__ import annotations
+
+import csv
+import io
 
 import pytest
 import requests
@@ -125,3 +128,34 @@ class TestWorkflowAStaysStoreOnly:
 
     def test_a_missing_timestamp_is_set_on_arrival(self, api, stored):
         assert get(api, f"/measurements/{stored}").json()["timestamp"]
+
+
+class TestReports:
+    def test_the_report_embeds_the_analysis_of_its_job(self, api, analyzed):
+        ack, job = analyzed
+
+        report = get(api, f"/reports/{job['report_id']}").json()
+
+        assert set(report) == {
+            "report_id", "job_id", "measurement_id", "measurement_timestamp", "generated_at", "result",
+        }
+        assert report["job_id"] == ack["job_id"]
+        assert report["measurement_id"] == ack["measurement_id"]
+        assert report["result"] == job["result"]
+
+    def test_csv_is_the_same_report_in_one_header_and_one_data_row(self, api, analyzed):
+        _, job = analyzed
+
+        response = get(api, f"/reports/{job['report_id']}", params={"format": "csv"})
+
+        assert response.status_code == 200
+        assert response.headers["Content-Type"].startswith("text/csv")
+        rows = list(csv.reader(io.StringIO(response.text)))
+        assert len(rows) == 2
+        header, values = rows
+        # One column per result field; the contract does not fix their order.
+        assert sorted(header) == sorted(job["result"])
+        row = dict(zip(header, values))
+        assert row["average_latency_ms"] == "17.4"
+        assert row["anomaly_detected"].lower() == "true"
+        assert row["quality"] == "critical"
