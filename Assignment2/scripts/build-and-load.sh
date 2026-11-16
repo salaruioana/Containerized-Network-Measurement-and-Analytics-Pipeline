@@ -14,7 +14,8 @@ SERVICES_DIR="$(cd "$(dirname "$0")/../services" && pwd)"
 
 for svc in measurement-api storage-function analytics-function report-function; do
   echo "==> Building dev.local/${svc}:${TAG}"
-  docker build --target "${svc}" -t "dev.local/${svc}:${TAG}" "${SERVICES_DIR}"
+  # Each service has its own Dockerfile in its package: storage-function -> storage_function/.
+  docker build -f "${SERVICES_DIR}/${svc//-/_}/Dockerfile" -t "dev.local/${svc}:${TAG}" "${SERVICES_DIR}"
   echo "==> Loading dev.local/${svc}:${TAG} into minikube profile ${PROFILE}"
   minikube -p "${PROFILE}" image load "dev.local/${svc}:${TAG}"
 done
