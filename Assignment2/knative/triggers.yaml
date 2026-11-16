@@ -1,11 +1,52 @@
-# Triggers. One per consumer, each filtered on the exact CloudEvent type from
-# aic_common.contract.EventTypes, each with the function as its subscriber.
+# One trigger per consumer. A filter compares `type` byte for byte, so the
+# strings are copied from aic_common.contract.EventTypes: a typo still answers
+# 202 at the broker and routes the event nowhere.
 #
-#   measurement.created             -> storage-function
-#   measurement.analysis.requested  -> analytics-function
-#   analysis.completed              -> report-function
-#
-# A filter compares the type byte for byte. A typo still answers 202 at the
-# broker and routes the event nowhere.
-#
-# Empty on purpose.
+# `measurement.failed` has no trigger on purpose; nothing consumes it.
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: storage-function
+  namespace: default
+spec:
+  broker: default
+  filter:
+    attributes:
+      type: measurement.created
+  subscriber:
+    ref:
+      apiVersion: serving.knative.dev/v1
+      kind: Service
+      name: storage-function
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: analytics-function
+  namespace: default
+spec:
+  broker: default
+  filter:
+    attributes:
+      type: measurement.analysis.requested
+  subscriber:
+    ref:
+      apiVersion: serving.knative.dev/v1
+      kind: Service
+      name: analytics-function
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: report-function
+  namespace: default
+spec:
+  broker: default
+  filter:
+    attributes:
+      type: analysis.completed
+  subscriber:
+    ref:
+      apiVersion: serving.knative.dev/v1
+      kind: Service
+      name: report-function
