@@ -112,3 +112,94 @@ spec:
   ports:
     - {name: s3, port: 3900, targetPort: s3}
     - {name: admin, port: 3903, targetPort: admin}
+---
+# Bucket setup through Garage's admin API. Idempotent, so re-running it is safe.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-init
+  namespace: default
+data:
+  garage_init.py: |
+    import json
+    import os
+    import sys
+    import time
+    import urllib.request
+
+    ADMIN_URL = os.environ["GARAGE_ADMIN_URL"]
+    TOKEN = os.environ["GARAGE_ADMIN_TOKEN"]
+    ACCESS_KEY = os.environ["S3_ACCESS_KEY"]
+    # Fixed by CONTRACT.md, see aic_common.contract.Buckets.
+    BUCKETS = ("measurements", "reports")
+
+
+    def call(method, path, body=None):
+        request = urllib.request.Request(
+            ADMIN_URL + path,
+            method=method,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return json.load(response)
+
+
+    def wait_until_healthy(timeout_s=120):
+        deadline = time.monotonic() + timeout_s
+        while True:
+            try:
+                urllib.request.urlopen(ADMIN_URL + "/health", timeout=5)
+                return
+            except OSError as exc:
+                if time.monotonic() > deadline:
+                    sys.exit(f"garage not healthy at {ADMIN_URL}: {exc}")
+                time.sleep(2)
+
+
+    wait_until_healthy()
+    existing = {alias: b["id"] for b in call("GET", "/v2/ListBuckets") for alias in b["globalAliases"]}
+    for name in BUCKETS:
+        bucket_id = existing.get(name) or call("POST", "/v2/CreateBucket", {"globalAlias": name})["id"]
+        # The key the services sign with needs access to the bucket.
+        call("POST", "/v2/AllowBucketKey", {
+            "bucketId": bucket_id,
+            "accessKeyId": ACCESS_KEY,
+            "permissions": {"read": True, "write": True, "owner": True},
+        })
+        print(f"bucket {name} ready", flush=True)
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: garage-init
+  namespace: default
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: garage-init
+          # Standard library only, so a stock image is enough.
+          image: python:3.12-slim
+          command: ["python", "-u", "/scripts/garage_init.py"]
+          env:
+            - name: GARAGE_ADMIN_URL
+              value: http://garage:3903
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef: {name: garage-secrets, key: GARAGE_ADMIN_TOKEN}
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: pipeline-secrets, key: S3_ACCESS_KEY}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: scripts
+          configMap:
+            name: garage-init
