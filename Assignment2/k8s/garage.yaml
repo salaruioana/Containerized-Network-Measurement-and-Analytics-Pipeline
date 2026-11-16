@@ -1,11 +1,114 @@
-# Garage, the S3-compatible object store. A PersistentVolumeClaim, a Deployment
-# or StatefulSet pinned to dxflrs/garage:v2.3.0, a ConfigMap with garage.toml,
-# and a Service.
-#
-# A fresh node needs a cluster layout and an access key. Version 2.3.0 accepts
-# --single-node and --default-access-key for that bootstrap. The s3_region in
-# garage.toml must match S3_REGION, or every signed call fails.
-#
-# Create the 2 buckets from aic_common.contract.Buckets.
-#
-# Empty on purpose.
+# Garage, the S3-compatible object store for raw measurements and reports.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: garage-meta
+  namespace: default
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: garage-data
+  namespace: default
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# rpc_secret and admin_token come from the environment, so no secret is stored here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-config
+  namespace: default
+data:
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "sqlite"
+    replication_factor = 1
+
+    rpc_bind_addr = "0.0.0.0:3901"
+    rpc_public_addr = "127.0.0.1:3901"
+
+    [s3_api]
+    # Must equal S3_REGION, or every signed request fails.
+    s3_region = "garage"
+    api_bind_addr = "0.0.0.0:3900"
+
+    [admin]
+    api_bind_addr = "0.0.0.0:3903"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage
+  namespace: default
+spec:
+  replicas: 1
+  # RWO volumes: the old pod must release them before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: garage
+  template:
+    metadata:
+      labels:
+        app: garage
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: garage
+          image: dxflrs/garage:v2.3.0
+          # Applies the single-node layout and imports the shared S3 key on startup.
+          command: ["/garage", "server", "--single-node", "--default-access-key"]
+          envFrom:
+            - secretRef:
+                name: garage-secrets
+          env:
+            - name: GARAGE_DEFAULT_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: pipeline-secrets, key: S3_ACCESS_KEY}
+            - name: GARAGE_DEFAULT_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: pipeline-secrets, key: S3_SECRET_KEY}
+          ports:
+            - {name: s3, containerPort: 3900}
+            - {name: rpc, containerPort: 3901}
+            - {name: admin, containerPort: 3903}
+          readinessProbe:
+            httpGet: {path: /health, port: admin}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: config, mountPath: /etc/garage.toml, subPath: garage.toml}
+            - {name: meta, mountPath: /var/lib/garage/meta}
+            - {name: data, mountPath: /var/lib/garage/data}
+      volumes:
+        - name: config
+          configMap:
+            name: garage-config
+        - name: meta
+          persistentVolumeClaim:
+            claimName: garage-meta
+        - name: data
+          persistentVolumeClaim:
+            claimName: garage-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  namespace: default
+spec:
+  selector:
+    app: garage
+  ports:
+    - {name: s3, port: 3900, targetPort: s3}
+    - {name: admin, port: 3903, targetPort: admin}
