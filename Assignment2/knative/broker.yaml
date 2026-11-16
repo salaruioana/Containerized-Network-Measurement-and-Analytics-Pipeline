@@ -1,7 +1,16 @@
-# Broker. A default MTChannelBasedBroker backed by InMemoryChannel, with the
-# retry and backoff of the delivery spec set. See §2.3.5.
-#
-# InMemoryChannel does not persist events and does not guarantee ordering. Plan
-# for a redelivered event and for an event that never arrives.
-#
-# Empty on purpose.
+# The default broker: every event goes through it, and a trigger routes it on.
+# InMemoryChannel keeps events in memory only and does not guarantee order, so
+# a handler must survive a redelivered event and one that never arrives.
+apiVersion: eventing.knative.dev/v1
+kind: Broker
+metadata:
+  name: default
+  namespace: default
+  annotations:
+    eventing.knative.dev/broker.class: MTChannelBasedBroker
+spec:
+  # A non-2xx answer from a function is retried 5 times: 0.5 s, 1 s, 2 s, 4 s, 8 s.
+  delivery:
+    retry: 5
+    backoffPolicy: exponential
+    backoffDelay: PT0.5S
