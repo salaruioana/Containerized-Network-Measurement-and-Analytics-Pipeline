@@ -16,11 +16,153 @@ On failure: `FAILED_REPORT_STORAGE`, and optionally a `measurement.failed` event
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Request
+import logging
+from datetime import datetime, timezone
+from functools import lru_cache
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from starlette.concurrency import run_in_threadpool
+
+from aic_common import events, storage
+from aic_common.contract import (
+    Buckets,
+    EventTypes,
+    JOB_PREFIX,
+    JobStatus,
+)
+from aic_common.state import (
+    InvalidJobTransition,
+    JobNotFound,
+    complete_job_with_report,
+    get_job,
+    get_redis_client,
+    set_job_status,
+)
 
 SERVICE_NAME = "report-function"
 
+logger = events.configure_logging(SERVICE_NAME)
+
 app = FastAPI(title="Report Function")
+
+
+class ReportStorageError(Exception):
+    """Raised when a report cannot be stored in Garage."""
+
+
+@lru_cache(maxsize=1)
+def get_redis() -> Any:
+    """Create and reuse the Redis client."""
+    return get_redis_client()
+
+
+@lru_cache(maxsize=1)
+def get_s3() -> Any:
+    """Create and reuse the S3 client."""
+    return storage.get_s3_client()
+
+
+def build_report(data: events.AnalysisCompleted) -> dict[str, Any]:
+    """Build a report document from an analysis.completed event."""
+
+    if not data.job_id.startswith(JOB_PREFIX) or data.job_id == JOB_PREFIX:
+        raise ValueError("Invalid job_id")
+
+    report_id = storage.report_id_for(data.measurement_id)
+
+    if data.result.measurement_id != data.measurement_id:
+        raise ValueError(
+            "Inconsistent measurement_id between event and analysis result"
+        )
+
+    return {
+        "report_id": report_id,
+        "job_id": data.job_id,
+        "measurement_id": data.measurement_id,
+        "measurement_timestamp": data.timestamp,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "result": data.result.model_dump(
+            mode="json",
+            exclude_none=True,
+        ),
+    }
+
+
+def process_event(
+    event: Any,
+    data: events.AnalysisCompleted,
+    redis_client: Any,
+    s3_client: Any,
+) -> str:
+    """Store one report and atomically complete its job."""
+
+    report = build_report(data)
+    job_id = data.job_id
+    report_id = report["report_id"]
+
+    # Do not create a report for an event referring to an unknown job.
+    if not get_job(redis_client, job_id):
+        raise JobNotFound(f"Job {job_id} does not exist")
+
+    # The deterministic key makes redelivery and re-analysis idempotent:
+    # the same measurement always overwrites the same report object.
+    try:
+        storage.put_json(
+            bucket=Buckets.REPORTS,
+            key=storage.report_key(report_id),
+            data=report,
+            client=s3_client,
+        )
+        logger.info(
+            "Stored report %s for job %s",
+            report_id,
+            job_id,
+        )
+
+    except Exception as exc:
+        logger.exception(
+            "Could not store report %s for job %s",
+            report_id,
+            job_id,
+        )
+
+        # Record the failure if the current job state allows it.
+        # The original error must still reach the caller so Knative
+        # can retry delivery.
+        try:
+            set_job_status(
+                redis_client,
+                job_id,
+                JobStatus.FAILED_REPORT_STORAGE,
+            )
+        except Exception:
+            logger.exception(
+                "Could not record FAILED_REPORT_STORAGE for job %s",
+                job_id,
+            )
+
+        raise ReportStorageError(
+            f"Could not store report {report_id}"
+        ) from exc
+
+    # Update report_id and COMPLETED atomically.
+    # If Redis fails after the S3 write, the event can be retried:
+    # the report will be overwritten and this update attempted again.
+    complete_job_with_report(
+        redis_client,
+        job_id,
+        report_id,
+    )
+
+    logger.info(
+        "Job %s completed with report %s (event id=%s)",
+        job_id,
+        report_id,
+        event["id"],
+    )
+
+    return report_id
 
 
 @app.get("/health")
@@ -29,6 +171,65 @@ def health() -> dict[str, str]:
 
 
 @app.post("/")
-async def handle(request: Request) -> dict[str, str]:
-    """Receive one CloudEvent. See the storage function for the parsing hint."""
-    raise NotImplementedError("report_function.handle")
+async def handle(request: Request) -> Response:
+    """Receive and process one analysis.completed CloudEvent."""
+
+    # Parse the incoming HTTP request as a binary-mode CloudEvent.
+    try:
+        event, data = events.parse(
+            headers=request.headers,
+            body=await request.body(),
+            expected_type=EventTypes.ANALYSIS_COMPLETED,
+            model=events.AnalysisCompleted,
+        )
+
+    except events.MalformedEvent as exc:
+        # Invalid events cannot be fixed by redelivery.
+        # Return 2xx so the Broker does not retry them.
+        logger.warning("Discarding malformed event: %s", exc)
+        return Response(status_code=204)
+
+    try:
+        report_id = await run_in_threadpool(
+            process_event,
+            event,
+            data,
+            get_redis(),
+            get_s3(),
+        )
+
+    except (ValueError, JobNotFound, InvalidJobTransition) as exc:
+        # Invalid identifiers, unknown jobs and invalid state transitions
+        # are not expected to become valid through redelivery.
+        logger.error(
+            "Discarding analysis.completed event id=%s: %s",
+            event["id"],
+            exc,
+        )
+        return Response(status_code=204)
+
+    except ReportStorageError as exc:
+        # A storage failure may be temporary. Return non-2xx to ask
+        # the Knative Broker to redeliver the event.
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    except Exception as exc:
+        # For example, a temporary Redis failure after the S3 write.
+        # Redelivery will overwrite the same report and retry the
+        # atomic Redis update.
+        logger.exception(
+            "Unexpected error processing event id=%s",
+            event["id"],
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Report processing failed",
+        ) from exc
+
+    logger.info(
+        "Successfully processed event id=%s, report_id=%s",
+        event["id"],
+        report_id,
+    )
+
+    return Response(status_code=204)
