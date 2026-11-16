@@ -4,8 +4,11 @@ SERVICES := measurement-api storage-function analytics-function report-function
 SERVICE_MANIFESTS := $(foreach service,$(SERVICES),-f knative/$(service).yaml)
 # build-and-load.sh reads it.
 export MINIKUBE_PROFILE
+# Where the tests reach the API: the Kourier port-forward and its Host header.
+API ?= http://127.0.0.1:8090
+HOST ?= measurement-api.default.example.com
 
-.PHONY: cluster up down
+.PHONY: cluster up down test test-unit test-api test-bruno
 
 # A cluster of the size the assignment asks for.
 cluster:
@@ -34,3 +37,21 @@ down:
 	-kubectl delete --ignore-not-found $(SERVICE_MANIFESTS)
 	-kubectl delete --ignore-not-found -f knative/broker.yaml
 	-kubectl delete --ignore-not-found -f k8s/
+
+# Kourier is only reachable through a port-forward, which lives for one recipe.
+define with_forward
+kubectl port-forward -n kourier-system svc/kourier 8090:80 >/dev/null 2>&1 & PF=$$!; sleep 3; \
+$(1); RC=$$?; kill $$PF 2>/dev/null; exit $$RC
+endef
+
+test: test-unit test-api test-bruno
+
+test-unit:
+	cd services && pytest
+
+test-api:
+	$(call with_forward,cd tests && API_BASE_URL=$(API) API_HOST_HEADER=$(HOST) pytest)
+
+# Needs Node.js for npx.
+test-bruno:
+	$(call with_forward,cd bruno && npx --yes @usebruno/cli run --env "Port-forward")
