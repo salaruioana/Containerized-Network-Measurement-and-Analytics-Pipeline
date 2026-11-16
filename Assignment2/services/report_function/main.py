@@ -29,6 +29,8 @@ from aic_common.contract import (
     Buckets,
     EventTypes,
     JOB_PREFIX,
+    MEASUREMENT_PREFIX,
+    REPORT_PREFIX,
     JobStatus,
 )
 from aic_common.state import (
@@ -63,18 +65,28 @@ def get_s3() -> Any:
     return storage.get_s3_client()
 
 
+def report_id_for(measurement_id: str) -> str:
+    """Derive report_id from measurement_id (e.g. 'm-a1b2' -> 'r-a1b2')."""
+    if not isinstance(measurement_id, str):
+        raise ValueError("Invalid measurement_id: must be a string")
+    if not measurement_id.startswith(MEASUREMENT_PREFIX):
+        raise ValueError(f"Invalid measurement_id: must start with {MEASUREMENT_PREFIX}")
+    suffix = measurement_id[len(MEASUREMENT_PREFIX):]
+    if not suffix:
+        raise ValueError("Invalid measurement_id: empty suffix")
+    return f"{REPORT_PREFIX}{suffix}"
+
+
 def build_report(data: events.AnalysisCompleted) -> dict[str, Any]:
     """Build a report document from an analysis.completed event."""
 
     if not data.job_id.startswith(JOB_PREFIX) or data.job_id == JOB_PREFIX:
         raise ValueError("Invalid job_id")
 
-    report_id = storage.report_id_for(data.measurement_id)
+    report_id = report_id_for(data.measurement_id)
 
     if data.result.measurement_id != data.measurement_id:
-        raise ValueError(
-            "Inconsistent measurement_id between event and analysis result"
-        )
+        raise ValueError("Inconsistent measurement_id between event and analysis result")
 
     return {
         "report_id": report_id,
@@ -89,12 +101,7 @@ def build_report(data: events.AnalysisCompleted) -> dict[str, Any]:
     }
 
 
-def process_event(
-    event: Any,
-    data: events.AnalysisCompleted,
-    redis_client: Any,
-    s3_client: Any,
-) -> str:
+def process_event(event: Any, data: events.AnalysisCompleted, redis_client: Any, s3_client: Any) -> str:
     """Store one report and atomically complete its job."""
 
     report = build_report(data)
@@ -108,59 +115,28 @@ def process_event(
     # The deterministic key makes redelivery and re-analysis idempotent:
     # the same measurement always overwrites the same report object.
     try:
-        storage.put_json(
-            bucket=Buckets.REPORTS,
-            key=storage.report_key(report_id),
-            data=report,
-            client=s3_client,
-        )
-        logger.info(
-            "Stored report %s for job %s",
-            report_id,
-            job_id,
-        )
+        storage.put_json(bucket=Buckets.REPORTS, key=storage.report_key(report_id), data=report, client=s3_client)
+        logger.info("Stored report %s for job %s", report_id, job_id)
 
     except Exception as exc:
-        logger.exception(
-            "Could not store report %s for job %s",
-            report_id,
-            job_id,
-        )
+        logger.exception("Could not store report %s for job %s", report_id, job_id)
 
         # Record the failure if the current job state allows it.
         # The original error must still reach the caller so Knative
         # can retry delivery.
         try:
-            set_job_status(
-                redis_client,
-                job_id,
-                JobStatus.FAILED_REPORT_STORAGE,
-            )
+            set_job_status(redis_client, job_id, JobStatus.FAILED_REPORT_STORAGE)
         except Exception:
-            logger.exception(
-                "Could not record FAILED_REPORT_STORAGE for job %s",
-                job_id,
-            )
+            logger.exception("Could not record FAILED_REPORT_STORAGE for job %s", job_id)
 
-        raise ReportStorageError(
-            f"Could not store report {report_id}"
-        ) from exc
+        raise ReportStorageError(f"Could not store report {report_id}") from exc
 
     # Update report_id and COMPLETED atomically.
     # If Redis fails after the S3 write, the event can be retried:
     # the report will be overwritten and this update attempted again.
-    complete_job_with_report(
-        redis_client,
-        job_id,
-        report_id,
-    )
+    complete_job_with_report(redis_client, job_id, report_id)
 
-    logger.info(
-        "Job %s completed with report %s (event id=%s)",
-        job_id,
-        report_id,
-        event["id"],
-    )
+    logger.info("Job %s completed with report %s (event id=%s)", job_id, report_id, event["id"])
 
     return report_id
 
@@ -190,22 +166,12 @@ async def handle(request: Request) -> Response:
         return Response(status_code=204)
 
     try:
-        report_id = await run_in_threadpool(
-            process_event,
-            event,
-            data,
-            get_redis(),
-            get_s3(),
-        )
+        report_id = await run_in_threadpool(process_event, event, data, get_redis(), get_s3())
 
     except (ValueError, JobNotFound, InvalidJobTransition) as exc:
         # Invalid identifiers, unknown jobs and invalid state transitions
         # are not expected to become valid through redelivery.
-        logger.error(
-            "Discarding analysis.completed event id=%s: %s",
-            event["id"],
-            exc,
-        )
+        logger.error("Discarding analysis.completed event id=%s: %s", event["id"], exc)
         return Response(status_code=204)
 
     except ReportStorageError as exc:
@@ -217,19 +183,9 @@ async def handle(request: Request) -> Response:
         # For example, a temporary Redis failure after the S3 write.
         # Redelivery will overwrite the same report and retry the
         # atomic Redis update.
-        logger.exception(
-            "Unexpected error processing event id=%s",
-            event["id"],
-        )
-        raise HTTPException(
-            status_code=500,
-            detail="Report processing failed",
-        ) from exc
+        logger.exception("Unexpected error processing event id=%s", event["id"],)
+        raise HTTPException(status_code=500, detail="Report processing failed") from exc
 
-    logger.info(
-        "Successfully processed event id=%s, report_id=%s",
-        event["id"],
-        report_id,
-    )
+    logger.info("Successfully processed event id=%s, report_id=%s", event["id"], report_id)
 
     return Response(status_code=204)
