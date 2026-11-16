@@ -10,3 +10,4 @@ redis>=5.0,<7
 # Provider-agnostic S3 client. Garage speaks plain S3, so the same code runs
 # against MinIO or AWS by pointing S3_ENDPOINT somewhere else.
 boto3>=1.34,<2
+cloudevents
