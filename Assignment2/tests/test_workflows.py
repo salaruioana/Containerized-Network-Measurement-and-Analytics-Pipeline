@@ -1,4 +1,4 @@
-"""Black-box tests for Workflows B and C and for reports.
+"""Black-box tests for Workflows B and C, reports and error cases.
 
 Like the public suite, they only speak HTTP to the measurement API.
 
@@ -159,3 +159,49 @@ class TestReports:
         assert row["average_latency_ms"] == "17.4"
         assert row["anomaly_detected"].lower() == "true"
         assert row["quality"] == "critical"
+
+
+class TestErrors:
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"values_ms": []},
+            {"values_ms": None},
+            {"source_host": None},
+            {"metric": None},
+            {"values_ms": ["fast"]},
+        ],
+        ids=["empty-samples", "no-samples", "missing-host", "missing-metric", "non-numeric-sample"],
+    )
+    @pytest.mark.parametrize("path", ["/measurements", "/measurements/analyze"])
+    def test_an_invalid_body_is_a_400_without_a_job(self, api, measurement, path, change):
+        body = {**measurement, **ANALYSIS, **change}
+        body = {key: value for key, value in body.items() if value is not None}
+
+        response = post(api, path, body)
+
+        assert response.status_code == 400
+        assert set(response.json()) == {"error"}
+
+    def test_workflow_b_requires_analysis(self, api, measurement):
+        response = post(api, "/measurements/analyze", measurement)
+
+        assert response.status_code == 400
+        assert set(response.json()) == {"error"}
+
+    def test_workflow_c_on_an_unknown_measurement_is_a_404_without_a_job(self, api):
+        response = post(api, "/measurements/m-does-not-exist/analyze", {"analysis": "latency_summary"})
+
+        assert response.status_code == 404
+        assert set(response.json()) == {"error"}
+
+    @pytest.mark.parametrize(
+        "path",
+        ["/jobs/job-does-not-exist", "/measurements/m-does-not-exist", "/reports/r-does-not-exist"],
+        ids=["job", "measurement", "report"],
+    )
+    def test_an_unknown_id_is_a_404(self, api, path):
+        response = get(api, path)
+
+        assert response.status_code == 404
+        assert set(response.json()) == {"error"}
