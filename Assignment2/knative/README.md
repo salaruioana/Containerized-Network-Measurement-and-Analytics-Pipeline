@@ -10,7 +10,7 @@ broker, then the services, then the triggers.
 Build and load the images before you apply a service:
 
 ```bash
-docker build --target measurement-api -t dev.local/measurement-api:dev ./services
+docker build -f services/measurement_api/Dockerfile -t dev.local/measurement-api:dev ./services
 minikube image load dev.local/measurement-api:dev
 ```
 
@@ -48,6 +48,16 @@ All three live in `k8s/config.yaml` and hold the demo values of `.env.example`.
 The Triggers and the `Host` header depend on these names. Backing services are `redis:6379` and
 `garage:3900`.
 
+### Images
+
+Every service has its own `Dockerfile` and `requirements.txt` in `services/<service>/`, for example
+`services/storage_function/`. `services/measurement_api/` is the pattern: copy both files and
+replace the package name. Each `requirements.txt` pins `cloudevents>=1.10,<2`, and each service
+has a `-r <service>/requirements.txt` line in `services/requirements-dev.txt`.
+
+The build context is `services/`, so every image can copy `aic_common`.
+`scripts/build-and-load.sh` builds and loads all four.
+
 ### Knative Service skeleton
 
 Copy it and replace `<service>`. The measurement API drops the `labels` block, which makes it public.
@@ -78,7 +88,7 @@ spec:
                 name: pipeline-secrets
 ```
 
-No `ports` and no `PORT` entry: Knative sets `PORT` and the Dockerfile targets listen on it.
+No `ports` and no `PORT` entry: Knative sets `PORT` and the images listen on it.
 
 ### Makefile targets
 

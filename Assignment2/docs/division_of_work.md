@@ -4,14 +4,14 @@ Nov 9, 2026 · @oli
 
 ## Overview
 
-The same five people keep the same five areas as in Assignment 1, but each package has been rebalanced for Knative. Docker Compose is gone, so infrastructure shifts to Garage on Kubernetes, the Broker and Triggers, and the one-command setup. In return, every service owner now adds their Dockerfile target, writes their Knative Service manifest, owns at least one shared convention, and leads at least one of the six required test sections.
+The same five people keep the same five areas as in Assignment 1, but each package has been rebalanced for Knative. Docker Compose is gone, so infrastructure shifts to Garage on Kubernetes, the Broker and Triggers, and the one-command setup. In return, every service owner now adds their Dockerfile and `requirements.txt`, writes their Knative Service manifest, owns at least one shared convention, and leads at least one of the six required test sections.
 
 | Area | Assignment 1 | Assignment 2 |
 | --- | --- | --- |
 | Event transport | Durable RabbitMQ queues | CloudEvents through a Knative Broker and Triggers on InMemoryChannel (not durable, no ordering) |
 | Workers | Long-running containers | Knative Services; at least two functions scale to zero |
 | Deployment | Docker Compose plus Kubernetes | Minikube with Knative Serving v1.22.1, Eventing v1.22.2, Kourier v1.22.1 |
-| Images | Built by Compose | One shared `services/Dockerfile` with a target per service, built and loaded as `dev.local/<service>:dev` by `scripts/build-and-load.sh`, `imagePullPolicy: Never` |
+| Images | Built by Compose | One `Dockerfile` and one `requirements.txt` per service in `services/<service>/`, built and loaded as `dev.local/<service>:dev` by `scripts/build-and-load.sh`, `imagePullPolicy: Never` |
 | Setup | `docker compose up --build` | One command on a fresh cluster, e.g. `make up`; the template has no `Makefile` yet |
 | Grading | System-focused | 50p system, 40p interview, 10p report; anyone unable to explain the system can cost the whole team the assignment |
 
@@ -26,9 +26,9 @@ The template already includes the finished install and build scripts, fixes ever
 | `CONTRACT.md`, `services/aic_common/contract.py` | Fixed: event types and sources, buckets, job statuses, ID and Redis key prefixes, the `AnalyticsResult` model | Nobody edits; everyone imports the names |
 | `.env.example` | Every env var name with demo values, e.g. `S3_REGION=garage`, `BROKER_URL` | Oliver turns it into a ConfigMap and Secret |
 | `scripts/install-knative.sh` | Done: pinned versions, apply order, 12 × 5 s retry, `example.com` domain | Oliver runs and verifies |
-| `scripts/build-and-load.sh` | Done: builds and loads all four `dev.local/<service>:dev` images | Works once all four Dockerfile targets exist |
-| `services/Dockerfile` | Base stage and `measurement-api` target done; three targets TODO | Each function owner adds theirs |
-| `services/requirements.txt` | One shared file, `cloudevents>=1.10,<2` already pinned | Changes by pull request |
+| `scripts/build-and-load.sh` | Done: builds and loads all four `dev.local/<service>:dev` images | Builds `services/<service>/Dockerfile` with `services/` as context; works once all four Dockerfiles exist |
+| `services/<service>/Dockerfile` | Done for `measurement_api`; the template's shared file was split | Each function owner copies it for their service |
+| `services/<service>/requirements.txt` | Done for `measurement_api`, with `cloudevents>=1.10,<2` pinned | Each function owner adds theirs, plus a line in `requirements-dev.txt` |
 | `services/*/main.py` | `GET /health` everywhere; each function has a `POST /` handler that raises | Each service owner |
 | `services/analytics_function/qos.py`, `services/tests/test_qos.py` | All signatures and constants, plus a red test suite as the spec | Attila |
 | `tests/` | Black-box API suite covering health and Workflow A only; grading runs more | Oliver extends it |
@@ -37,9 +37,9 @@ The template already includes the finished install and build scripts, fixes ever
 | `knative/*.yaml`, `k8s/*.yaml` | Empty, with a header saying what belongs there | See each package |
 | `Makefile` | Missing | Oliver |
 
-Shared code goes in `services/aic_common/`, because the Dockerfile's base stage copies it into every image.
+Shared code goes in `services/aic_common/`, because every Dockerfile copies it into its image.
 
-Open question: deliverables 1 and 7 ask for a Dockerfile and a `requirements.txt` per service, but the template has one of each. Confirm with the course that keeping the template's structure is enough.
+Deliverables 1 and 7 ask for a Dockerfile and a `requirements.txt` per service, while the template ships one of each. The deliverables take priority, so every service has its own pair in `services/<service>/`.
 
 ## Agree first: shared conventions
 
@@ -80,7 +80,7 @@ After agreement, a change to any convention goes through a pull request reviewed
 - `GET /jobs/{job_id}`: omit null fields, so a Workflow A job has no `report_id` (the public suite asserts this). Once `report_id` exists, read the report from Garage and join its `result`; never copy it into Redis.
 - `GET /measurements/{measurement_id}`: metadata only, with `object_path` containing the measurement ID.
 - `GET /reports/{report_id}`: JSON by default. `?format=csv` returns `Content-Type: text/csv` with one header row and one data row, one column per `result` field, rendered on read and never stored.
-- Keep the existing `measurement-api` Dockerfile target working, and write `knative/measurement-api.yaml` from the shared skeleton: public, Redis, S3 and `BROKER_URL` from the environment, and no `min-scale` floor, so the cold-start test has something to show.
+- Keep `services/measurement_api/Dockerfile` and its `requirements.txt` working, and write `knative/measurement-api.yaml` from the shared skeleton: public, Redis, S3 and `BROKER_URL` from the environment, and no `min-scale` floor, so the cold-start test has something to show.
 - Keep the Bruno collection green: `npx @usebruno/cli run --env "Port-forward"`.
 
 ### Tests and deliverables
@@ -111,7 +111,7 @@ Needs the events module (Attila), the state module (Ioana) and the storage modul
 - On redelivery, still emit the follow-up event if the first attempt failed before the Broker accepted it.
 - On failure, set `failed_measurement_storage`, log the `job_id`, and optionally emit `measurement.failed`; return non-2xx on transient errors so Knative retries.
 - Log the receive line and both incoming and outgoing event IDs.
-- Add the `storage-function` target to `services/Dockerfile` (copy `storage_function`, serve `storage_function.main:app` on `$PORT`).
+- Add `services/storage_function/Dockerfile` and `requirements.txt`, copied from `measurement_api` (serve `storage_function.main:app` on `$PORT`), and a line in `requirements-dev.txt`.
 - Write `knative/storage-function.yaml` from the shared skeleton: cluster-local, `min-scale: "0"`.
 - **Shared duty:** the storage module `aic_common/storage.py` that the API, Analytics and Report reuse, and the raw measurement format.
 - **Shared duty:** run `scripts/measurement_simulator.py` against the cluster with `analyze: false` and `analyze: true` in `simulator.yaml`.
@@ -142,7 +142,7 @@ Needs the `measurement.created` model from the events module (Attila), the reque
 - Read the raw measurement from Garage by `object_key`, call `qos.analyze`, mark the job `analyzed`, and emit `analysis.completed` with `result.model_dump(exclude_none=True)`.
 - Persist nothing: no report and no separate analysis object.
 - On failure, set `failed_analysis`, log the `job_id`, and optionally emit `measurement.failed`.
-- Add the `analytics-function` target to `services/Dockerfile` and write `knative/analytics-function.yaml` from the shared skeleton: cluster-local, `min-scale: "0"`.
+- Add `services/analytics_function/Dockerfile` and `requirements.txt`, copied from `measurement_api`, plus a line in `requirements-dev.txt`, and write `knative/analytics-function.yaml` from the shared skeleton: cluster-local, `min-scale: "0"`.
 - **Shared duty:** the events module `aic_common/events.py` and the delivery rules, and a check that all three functions log the receive line the same way.
 
 ### Tests and deliverables
@@ -172,7 +172,7 @@ The Report Function is the smallest service, so this package adds the Redis help
 - Attach `report_id` to the job and mark it `completed` through the guarded update.
 - On failure, set `failed_report_storage`, log the `job_id`, and optionally emit `measurement.failed`; return non-2xx on transient errors.
 - Log the receive line with the CloudEvent `id`, `type` and `source`.
-- Add the `report-function` target to `services/Dockerfile` and write `knative/report-function.yaml` from the shared skeleton: cluster-local, `min-scale: "0"`, so all three functions show up at zero in the scale-to-zero test.
+- Add `services/report_function/Dockerfile` and `requirements.txt`, copied from `measurement_api`, plus a line in `requirements-dev.txt`, and write `knative/report-function.yaml` from the shared skeleton: cluster-local, `min-scale: "0"`, so all three functions show up at zero in the scale-to-zero test.
 - **Shared duty:** the state module `aic_common/state.py` with the guarded job update that the other services reuse.
 - **Shared duty:** a replay script that sends the same CloudEvent, with the same `id`, to the broker twice. It goes through `kubectl port-forward -n knative-eventing svc/broker-ingress`, because `BROKER_URL` only resolves inside the cluster.
 
@@ -215,7 +215,7 @@ Needs the `analysis.completed` model from the events module (Attila) and the sto
 
 ### Dependencies and workload boundaries
 
-Needs each owner's Dockerfile target and Knative Service manifest. Garage, Redis, the Broker and the Triggers can start today, because the install script is done. Oliver does not debug or repair the other four services; each owner fixes defects in their own code, and the team helps if the platform takes longer than planned.
+Needs each owner's Dockerfile, `requirements.txt` and Knative Service manifest. Garage, Redis, the Broker and the Triggers can start today, because the install script is done. Oliver does not debug or repair the other four services; each owner fixes defects in their own code, and the team helps if the platform takes longer than planned.
 
 ## Workload balance
 
@@ -223,10 +223,10 @@ Each person carries one build area, one shared duty and at least one graded test
 
 | Person | Builds | Manifests and scripts | Shared duty | Test sections led | Report |
 | --- | --- | --- | --- | --- | --- |
-| Yaron | Measurement API: 6 endpoints, validation, rollback, CSV, job join | `measurement-api.yaml` (Dockerfile target exists) | Requests and IDs; Bruno collection green | Workflows A–C | API section, Kourier usage |
-| Sebastian | Storage Function | Dockerfile target, `storage-function.yaml` | `aic_common/storage.py`, raw measurement format, simulator check | Garage and Redis | Storage section |
-| Attila | `qos.py` (full test suite) and the Analytics Function | Dockerfile target, `analytics-function.yaml` | `aic_common/events.py`, delivery and logging, analytics scope | Eventing trace; scale-to-zero | Analytics section |
-| Ioana | Report Function | Dockerfile target, `report-function.yaml`, replay script | `aic_common/state.py` | Idempotency | Report section; report editor |
+| Yaron | Measurement API: 6 endpoints, validation, rollback, CSV, job join | `measurement-api.yaml` (Dockerfile and `requirements.txt` exist) | Requests and IDs; Bruno collection green | Workflows A–C | API section, Kourier usage |
+| Sebastian | Storage Function | Dockerfile, `requirements.txt`, `storage-function.yaml` | `aic_common/storage.py`, raw measurement format, simulator check | Garage and Redis | Storage section |
+| Attila | `qos.py` (full test suite) and the Analytics Function | Dockerfile, `requirements.txt`, `analytics-function.yaml` | `aic_common/events.py`, delivery and logging, analytics scope | Eventing trace; scale-to-zero | Analytics section |
+| Ioana | Report Function | Dockerfile, `requirements.txt`, `report-function.yaml`, replay script | `aic_common/state.py` | Idempotency | Report section; report editor |
 | Oliver | Platform, no application code | `k8s/`, Broker, Triggers, ConfigMap, Secret, `Makefile` | Platform conventions, extended black-box suite, README | Deployment | Deployment section |
 
 Why it balances:
@@ -248,7 +248,7 @@ The interview is worth 40p and checks that everyone understands the whole system
 - Nobody edits `CONTRACT.md` or `aic_common/contract.py`. Import the names from there instead of retyping strings, because a mistyped event type still gets `202` and is routed nowhere.
 - Run `cd services && pytest` before every pull request.
 - Each owner writes the report section for their own component, in the evidence format Ioana sets.
-- Every pull request is reviewed by the next owner along the event flow: Yaron reviews Sebastian, Sebastian reviews Attila, Attila reviews Ioana, Ioana reviews Yaron. Oliver reviews every manifest, Dockerfile target and change to `aic_common`.
+- Every pull request is reviewed by the next owner along the event flow: Yaron reviews Sebastian, Sebastian reviews Attila, Attila reviews Ioana, Ioana reviews Yaron. Oliver reviews every manifest, Dockerfile and change to `aic_common`.
 - Everyone runs `make up` and one full Workflow B on their own machine at least once.
 - Everyone helps diagnose cross-service issues; nobody is left blocked on someone else's area.
 
