@@ -1,0 +1,36 @@
+# Run from bash (Git Bash on Windows): the scripts and the test recipes need it.
+MINIKUBE_PROFILE ?= minikube
+SERVICES := measurement-api storage-function analytics-function report-function
+SERVICE_MANIFESTS := $(foreach service,$(SERVICES),-f knative/$(service).yaml)
+# build-and-load.sh reads it.
+export MINIKUBE_PROFILE
+
+.PHONY: cluster up down
+
+# A cluster of the size the assignment asks for.
+cluster:
+	minikube start -p $(MINIKUBE_PROFILE) --driver=docker --cpus=4 --memory=6g
+
+# Order matters: backing services before the functions, images before the
+# Knative Services, and the services before the triggers that point at them.
+up:
+	bash scripts/install-knative.sh
+	kubectl apply -f k8s/
+	kubectl rollout status deployment/redis --timeout=180s
+	kubectl rollout status deployment/garage --timeout=180s
+	kubectl wait --for=condition=complete job/garage-init --timeout=180s
+	kubectl apply -f knative/broker.yaml
+	kubectl wait --for=condition=Ready broker/default --timeout=180s
+	bash scripts/build-and-load.sh
+	kubectl apply $(SERVICE_MANIFESTS)
+	kubectl wait --for=condition=Ready ksvc --all --timeout=300s
+	kubectl apply -f knative/triggers.yaml
+	kubectl wait --for=condition=Ready trigger --all --timeout=180s
+	kubectl get ksvc,broker,trigger
+
+# Removes the application and its data. Knative stays installed.
+down:
+	-kubectl delete --ignore-not-found -f knative/triggers.yaml
+	-kubectl delete --ignore-not-found $(SERVICE_MANIFESTS)
+	-kubectl delete --ignore-not-found -f knative/broker.yaml
+	-kubectl delete --ignore-not-found -f k8s/
