@@ -1,0 +1,35 @@
+# Configuration for the four services and Garage. Demo values, identical to
+# .env.example; the graded cluster injects its own.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pipeline-config
+  namespace: default
+data:
+  S3_ENDPOINT: http://garage.default.svc.cluster.local:3900
+  S3_REGION: garage
+  REDIS_HOST: redis.default.svc.cluster.local
+  REDIS_PORT: "6379"
+  BROKER_URL: http://broker-ingress.knative-eventing.svc.cluster.local/default/default
+  LOG_LEVEL: INFO
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pipeline-secrets
+  namespace: default
+type: Opaque
+stringData:
+  S3_ACCESS_KEY: GKdeadbeefdeadbeefdeadbeefdead
+  S3_SECRET_KEY: deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+---
+# Garage only. The services never see these.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: garage-secrets
+  namespace: default
+type: Opaque
+stringData:
+  GARAGE_RPC_SECRET: cafebabecafebabecafebabecafebabecafebabecafebabecafebabecafebabe
+  GARAGE_ADMIN_TOKEN: cafebabecafebabecafebabecafebabe
