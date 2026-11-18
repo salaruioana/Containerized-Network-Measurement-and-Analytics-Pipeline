@@ -14,6 +14,7 @@ from typing import Any
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from aic_common.contract import Buckets, MEASUREMENT_PREFIX, REPORT_PREFIX
 
@@ -43,6 +44,30 @@ class StorageError(Exception):
 
 class StorageObjectNotFound(StorageError, KeyError):
     """Raised when an object or bucket does not exist in storage."""
+
+
+class RawMeasurement(BaseModel):
+    """Normalized raw measurement stored in the ``measurements`` bucket.
+
+    Serializes samples under ``values`` (matching ``events.MeasurementPayload``
+    and ``qos.analyze``), while also accepting Assignment 1's ``values_ms``
+    alias on read.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    measurement_id: str
+    source_host: str
+    target_host: str
+    metric: str
+    values: list[int | float] = Field(
+        min_length=1,
+        validation_alias=AliasChoices("values", "values_ms"),
+    )
+    timestamp: str
+    unit: str | None = None
+    packets_sent: int | None = None
+    packets_received: int | None = None
 
 
 def _validate_bucket(bucket: str) -> str:

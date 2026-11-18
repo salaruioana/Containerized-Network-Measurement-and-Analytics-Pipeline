@@ -9,6 +9,7 @@ from aic_common.contract import AnalyticsResult, Buckets
 from aic_common.storage import (
     DEFAULT_S3_ENDPOINT,
     DEFAULT_S3_REGION,
+    RawMeasurement,
     StorageError,
     StorageObjectNotFound,
     exists,
@@ -231,3 +232,53 @@ def test_parse_and_key_from_object_path():
             "reports/r-001.json",
             expected_bucket=Buckets.MEASUREMENTS,
         )
+
+
+def test_raw_measurement_canonical_serialization_and_values_ms_alias():
+    with mock_aws():
+        client = boto3.client("s3", region_name="us-east-1")
+        client.create_bucket(Bucket=Buckets.MEASUREMENTS)
+
+        raw = RawMeasurement(
+            measurement_id="m-001",
+            source_host="h1",
+            target_host="h2",
+            metric="latency",
+            values=[10, 11, 13, 12, 15],
+            unit="ms",
+            timestamp="2026-06-22T10:00:00Z",
+        )
+        key = measurement_key(raw.source_host, raw.target_host, raw.measurement_id)
+        put_json(Buckets.MEASUREMENTS, key, raw, client=client)
+
+        stored = get_json(Buckets.MEASUREMENTS, key, client=client)
+        assert stored == {
+            "measurement_id": "m-001",
+            "source_host": "h1",
+            "target_host": "h2",
+            "metric": "latency",
+            "values": [10, 11, 13, 12, 15],
+            "unit": "ms",
+            "timestamp": "2026-06-22T10:00:00Z",
+        }
+        assert "packets_sent" not in stored
+        assert "packets_received" not in stored
+
+        # Legacy Assignment 1 objects using values_ms still validate cleanly.
+        legacy = RawMeasurement.model_validate(
+            {
+                "measurement_id": "m-002",
+                "source_host": "h1",
+                "target_host": "h3",
+                "metric": "latency",
+                "values_ms": [10, 11, 9, 45, 12],
+                "timestamp": "2026-06-22T10:00:00Z",
+                "packets_sent": 100,
+                "packets_received": 98,
+                "extra_ignored": "ok",
+            }
+        )
+        assert legacy.values == [10, 11, 9, 45, 12]
+        assert legacy.packets_sent == 100
+        assert legacy.packets_received == 98
+
