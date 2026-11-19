@@ -1,4 +1,25 @@
 # Knative Service for the storage function. Private: only the broker calls it.
 # Its trigger delivers `measurement.created`.
-#
-# Empty on purpose.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: storage-function
+  namespace: default
+  labels:
+    # Private: reachable only inside the cluster, so only the broker calls it.
+    networking.knative.dev/visibility: cluster-local
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/min-scale: "0"
+    spec:
+      containers:
+        - image: dev.local/storage-function:dev
+          # The image is loaded into Minikube, not pulled.
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: pipeline-config
+            - secretRef:
+                name: pipeline-secrets

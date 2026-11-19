@@ -1,0 +1,12 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.8,<3
+# CloudEvents 1.x only. Version 2 removed `cloudevents.http`, which every
+# Knative example uses, so an unpinned install fails at import time.
+cloudevents>=1.10,<2
+# Events are emitted by POSTing them to the broker.
+httpx>=0.27,<1
+redis>=5.0,<7
+# Provider-agnostic S3 client. Garage speaks plain S3, so the same code runs
+# against MinIO or AWS by pointing S3_ENDPOINT somewhere else.
+boto3>=1.34,<2
