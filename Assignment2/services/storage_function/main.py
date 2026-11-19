@@ -286,11 +286,8 @@ async def handle(request: Request) -> Response:
         await run_in_threadpool(mark_failed, redis_client, data, str(exc))
         return Response(status_code=204)
 
-    except storage.StorageError as exc:
-        await run_in_threadpool(mark_failed, redis_client, data, str(exc))
-        return Response(status_code=503)
-
-    except (RedisStateError, events.EmitError) as exc:
+    except (storage.StorageError, RedisStateError, events.EmitError) as exc:
+        # Leave job status unchanged so Knative retries can still transition from queued.
         logger.warning(
             "Transient failure job_id=%s error=%s -> 503 for retry",
             data.job_id,

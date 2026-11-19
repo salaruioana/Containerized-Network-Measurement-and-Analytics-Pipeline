@@ -308,30 +308,73 @@ def test_redelivery_after_job_advanced_does_not_regress_or_reemit(
     assert redis_client.hgetall(f"job:{JOB_ID}")["status"] == JobStatus.ANALYZED.value
 
 
-def test_failed_storage_write_sets_failed_status_logs_job_id_and_returns_503(
+def test_transient_storage_error_leaves_queued_returns_503_and_recovers_on_retry(
+    monkeypatch,
+    client,
+    redis_client,
+    s3_client,
+    caplog,
+):
+    attempts = 0
+    real_put = storage.put_json
+    emitted: list[object] = []
+
+    def flaky_put(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise storage.StorageError("Garage unreachable")
+        return real_put(*args, **kwargs)
+
+    monkeypatch.setattr(storage_main.storage, "put_json", flaky_put)
+    monkeypatch.setattr(
+        storage_main.events,
+        "emit",
+        lambda *args, **kwargs: emitted.append(args) or "evt-out-retry",
+    )
+
+    headers, body = make_measurement_created_request(
+        analyze_after=True,
+        analysis="latency_summary",
+        threshold_ms=30,
+    )
+    with caplog.at_level(logging.WARNING):
+        first = client.post("/", headers=headers, content=body)
+
+    assert first.status_code == 503
+    assert redis_client.hgetall(f"job:{JOB_ID}")["status"] == JobStatus.QUEUED.value
+    assert JOB_ID in caplog.text
+    assert not redis_client.exists(f"meas:{MEASUREMENT_ID}")
+
+    second = client.post("/", headers=headers, content=body)
+    assert second.status_code == 204
+    assert attempts == 2
+    assert redis_client.hgetall(f"job:{JOB_ID}")["status"] == JobStatus.STORED.value
+    assert storage.exists(Buckets.MEASUREMENTS, "h1-h2/m-001.json", client=s3_client)
+    assert len(emitted) == 1
+
+
+def test_permanent_value_error_sets_failed_status_logs_job_id_and_returns_204(
     monkeypatch,
     client,
     redis_client,
     caplog,
 ):
     failure_events: list[tuple[object, ...]] = []
-
-    def failing_put(*args, **kwargs):
-        raise storage.StorageError("Garage unreachable")
-
-    monkeypatch.setattr(storage_main.storage, "exists", lambda *args, **kwargs: False)
-    monkeypatch.setattr(storage_main.storage, "put_json", failing_put)
     monkeypatch.setattr(
         storage_main.events,
         "emit_failure",
         lambda *args, **kwargs: failure_events.append(args) or True,
     )
 
-    headers, body = make_measurement_created_request(analyze_after=True)
+    headers, body = make_measurement_created_request(
+        source_host="bad/host",
+        analyze_after=True,
+    )
     with caplog.at_level(logging.ERROR):
         response = client.post("/", headers=headers, content=body)
 
-    assert response.status_code == 503
+    assert response.status_code == 204
     assert (
         redis_client.hgetall(f"job:{JOB_ID}")["status"]
         == JobStatus.FAILED_MEASUREMENT_STORAGE.value
