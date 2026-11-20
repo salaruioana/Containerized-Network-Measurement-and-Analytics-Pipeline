@@ -1,7 +1,30 @@
 # Knative Service for the measurement API. The only public one: clients reach it
 # through Kourier, which routes by the Host header.
-#
-# It needs the Redis host, the S3 endpoint and credentials, and BROKER_URL. Use
-# `imagePullPolicy: Never` with a `dev.local/` image.
-#
-# Empty on purpose.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: measurement-api
+  namespace: default
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/min-scale: "0"
+    spec:
+      enableServiceLinks: false
+      containers:
+        - image: dev.local/measurement-api:dev
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: pipeline-config
+            - secretRef:
+                name: pipeline-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+          livenessProbe:
+            httpGet:
+              path: /health
+            periodSeconds: 10
+            failureThreshold: 3
