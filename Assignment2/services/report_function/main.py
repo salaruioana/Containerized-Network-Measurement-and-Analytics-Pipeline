@@ -16,7 +16,6 @@ On failure: `FAILED_REPORT_STORAGE`, and optionally a `measurement.failed` event
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
