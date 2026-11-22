@@ -2,6 +2,7 @@
 # test tools. Add a line when a service gets its own requirements.txt.
 -r measurement_api/requirements.txt
 -r storage_function/requirements.txt
+-r analytics_function/requirements.txt
 pytest>=8.0,<9
 # FastAPI's TestClient runs the app in-process, no server needed.
 httpx>=0.27,<1
