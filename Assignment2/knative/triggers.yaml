@@ -2,7 +2,7 @@
 # strings are copied from aic_common.contract.EventTypes: a typo still answers
 # 202 at the broker and routes the event nowhere.
 #
-# `measurement.failed` has no trigger on purpose; nothing consumes it.
+# measurement.failed is consumed by the error logger function.
 apiVersion: eventing.knative.dev/v1
 kind: Trigger
 metadata:
@@ -50,3 +50,19 @@ spec:
       apiVersion: serving.knative.dev/v1
       kind: Service
       name: report-function
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: error-logger-function
+  namespace: default
+spec:
+  broker: default
+  filter:
+    attributes:
+      type: measurement.failed
+  subscriber:
+    ref:
+      apiVersion: serving.knative.dev/v1
+      kind: Service
+      name: error-logger-function

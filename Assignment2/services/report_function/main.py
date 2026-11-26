@@ -183,13 +183,11 @@ async def handle(request: Request) -> Response:
         # the Knative Broker to redeliver the event.
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    except Exception as exc:
-        # For example, a temporary Redis failure after the S3 write.
-        # Redelivery will overwrite the same report and retry the
-        # atomic Redis update.
-        logger.exception("Unexpected error processing event id=%s", event["id"],)
-        raise HTTPException(status_code=500, detail="Report processing failed") from exc
-
+    except (ValueError, JobNotFound, InvalidJobTransition) as exc:
+        # Invalid identifiers, unknown jobs and invalid state transitions
+        # are not expected to become valid through redelivery.
+        logger.error("Discarding analysis.completed event id=%s: %s", event["id"], exc)
+        return Response(status_code=204)
     logger.info("Successfully processed event id=%s, report_id=%s", event["id"], report_id)
 
     return Response(status_code=204)

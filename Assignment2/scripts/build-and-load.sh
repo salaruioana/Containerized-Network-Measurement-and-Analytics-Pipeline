@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the four images and loads them into Minikube, so Knative can run them
+# Builds the five images and loads them into Minikube, so Knative can run them
 # with imagePullPolicy: Never and no registry.
 #
 # The dev.local/ prefix matters. Knative resolves an image tag to a digest
@@ -12,7 +12,7 @@ PROFILE="${MINIKUBE_PROFILE:-minikube}"
 TAG="${IMAGE_TAG:-dev}"
 SERVICES_DIR="$(cd "$(dirname "$0")/../services" && pwd)"
 
-for svc in measurement-api storage-function analytics-function report-function; do
+for svc in measurement-api storage-function analytics-function report-function error-logger-function; do
   echo "==> Building dev.local/${svc}:${TAG}"
   # Each service has its own Dockerfile in its package: storage-function -> storage_function/.
   docker build -f "${SERVICES_DIR}/${svc//-/_}/Dockerfile" -t "dev.local/${svc}:${TAG}" "${SERVICES_DIR}"
