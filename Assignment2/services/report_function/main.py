@@ -65,16 +65,17 @@ def get_s3() -> Any:
 
 
 def report_id_for(measurement_id: str) -> str:
-    """Derive report_id from measurement_id (e.g. 'm-a1b2' -> 'r-a1b2')."""
-    if not isinstance(measurement_id, str):
-        raise ValueError("Invalid measurement_id: must be a string")
-    if not measurement_id.startswith(MEASUREMENT_PREFIX):
-        raise ValueError(f"Invalid measurement_id: must start with {MEASUREMENT_PREFIX}")
-    suffix = measurement_id[len(MEASUREMENT_PREFIX):]
-    if not suffix:
-        raise ValueError("Invalid measurement_id: empty suffix")
-    return f"{REPORT_PREFIX}{suffix}"
+    if (
+        not measurement_id
+        or not measurement_id.startswith("m-")
+        or not measurement_id[2:]
+        or any(char.isspace() for char in measurement_id)
+        or "/" in measurement_id
+        or "\\" in measurement_id
+    ):
+        raise ValueError(f"Invalid measurement ID: {measurement_id}")
 
+    return f"r-{measurement_id[2:]}"
 
 def build_report(data: events.AnalysisCompleted) -> dict[str, Any]:
     """Build a report document from an analysis.completed event."""
@@ -108,9 +109,13 @@ def process_event(event: Any, data: events.AnalysisCompleted, redis_client: Any,
     report_id = report["report_id"]
 
     # Do not create a report for an event referring to an unknown job.
-    if not get_job(redis_client, job_id):
+    job = get_job(redis_client, job_id)
+
+    if not job:
         raise JobNotFound(f"Job {job_id} does not exist")
 
+    if job.get("measurement_id") != data.measurement_id:
+        raise ValueError(f"Measurement ID mismatch for job {job_id}")
     # The deterministic key makes redelivery and re-analysis idempotent:
     # the same measurement always overwrites the same report object.
     try:

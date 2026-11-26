@@ -11,7 +11,7 @@ from aic_common import events, storage
 from aic_common.contract import Buckets, JobStatus
 from aic_common.state import InvalidJobTransition, JobNotFound
 from report_function import main as report_main
-from report_function import report_id_for
+from report_function.main import report_id_for
 
 
 JOB_KEY = "job:job-123"
@@ -86,12 +86,12 @@ def test_build_report(valid_data):
     assert report["measurement_id"] == "m-a1b2"
     assert report["measurement_timestamp"] == "2026-11-16T09:30:00Z"
 
-    assert report["result"] == {
-        "measurement_id": "m-a1b2",
-        "metric": "latency",
-        "sample_count": 2,
-        "average_latency_ms": 15.0,
-    }
+    assert report["result"]["measurement_id"] == "m-a1b2"
+    assert report["result"]["metric"] == "latency"
+    assert report["result"]["sample_count"] == 2
+    assert report["result"]["average_latency_ms"] == 15.0
+    assert report["result"]["anomaly_detected"] is False
+    assert report["result"]["quality"] == "nominal"
 
     # generated_at must be a valid timezone-aware timestamp.
     from datetime import datetime
@@ -560,3 +560,92 @@ def test_handle_returns_204_on_invalid_job_transition(
 
     assert response.status_code == 204
     assert redis_client.hgetall(JOB_KEY)["status"] == JobStatus.STORED.value
+
+def test_process_event_rejects_measurement_mismatch(
+    monkeypatch,
+    redis_client,
+    s3_client,
+    valid_data,
+    valid_event,
+):
+    mismatched_result = valid_data.result.model_copy(
+        update={"measurement_id": "m-other"}
+    )
+
+    mismatched_data = valid_data.model_copy(
+        update={
+            "measurement_id": "m-other",
+            "result": mismatched_result,
+        }
+    )
+
+    def unexpected_put_json(**kwargs):
+        pytest.fail("Report must not be stored for mismatched measurement")
+
+    monkeypatch.setattr(
+        report_main.storage,
+        "put_json",
+        unexpected_put_json,
+    )
+
+    with pytest.raises(ValueError, match="Measurement ID mismatch"):
+        report_main.process_event(
+            valid_event,
+            mismatched_data,
+            redis_client,
+            s3_client,
+        )
+
+    job = redis_client.hgetall(JOB_KEY)
+    assert job["measurement_id"] == "m-a1b2"
+    assert job["status"] == JobStatus.ANALYZED.value
+    assert "report_id" not in job
+    
+def test_process_event_retries_after_report_storage_failure(
+    monkeypatch,
+    redis_client,
+    s3_client,
+    valid_data,
+    valid_event,
+):
+    attempts = 0
+
+    def flaky_put_json(bucket, key, data, client):
+        nonlocal attempts
+        attempts += 1
+
+        if attempts == 1:
+            raise RuntimeError("Garage temporarily unavailable")
+
+    monkeypatch.setattr(
+        report_main.storage,
+        "put_json",
+        flaky_put_json,
+    )
+
+    # First delivery fails.
+    with pytest.raises(report_main.ReportStorageError):
+        report_main.process_event(
+            valid_event,
+            valid_data,
+            redis_client,
+            s3_client,
+        )
+
+    assert redis_client.hgetall(JOB_KEY)["status"] == (
+        JobStatus.FAILED_REPORT_STORAGE.value
+    )
+
+    # Second delivery succeeds.
+    report_main.process_event(
+        valid_event,
+        valid_data,
+        redis_client,
+        s3_client,
+    )
+
+    assert attempts == 2
+
+    job = redis_client.hgetall(JOB_KEY)
+    assert job["status"] == JobStatus.COMPLETED.value
+    assert job["report_id"] == "r-a1b2"
