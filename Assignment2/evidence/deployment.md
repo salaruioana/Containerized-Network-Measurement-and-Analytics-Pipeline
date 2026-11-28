@@ -233,3 +233,155 @@ all three are Bound. Both Deployments use the `Recreate` strategy, so the old po
 `ReadWriteOnce` volume before the new one mounts it. The bootstrap Job created both buckets through
 Garage's admin API, which gives them global aliases. Redis runs with append-only persistence: it
 appends every write to a file on `redis-data` and syncs it to disk every second.
+
+## 5. Persistence Check: Restart Redis and Garage
+
+One Workflow B job is read through the API, from Redis and from Garage. Then both pods are deleted
+at once, and the same reads are repeated against the new pods.
+
+### 5.1 Before the Restart
+
+**Command:**
+
+```bash
+kubectl port-forward -n kourier-system svc/kourier 8090:80 &
+kubectl port-forward svc/garage 3900:3900 &
+H='Host: measurement-api.default.example.com'
+curl -s -X POST http://127.0.0.1:8090/measurements/analyze -H "$H" -H 'Content-Type: application/json' \
+  -d '{"source_host":"h1","target_host":"h2","metric":"latency","values_ms":[10,11,9,45,12],"unit":"ms","timestamp":"2026-01-01T12:00:00Z","analysis":"latency_summary","threshold_ms":30}'
+curl -s http://127.0.0.1:8090/jobs/<job_id> -H "$H"
+curl -s http://127.0.0.1:8090/measurements/<measurement_id> -H "$H"
+curl -s http://127.0.0.1:8090/reports/<report_id> -H "$H"
+kubectl exec deploy/redis -- redis-cli HGETALL job:<job_id>
+kubectl exec deploy/redis -- redis-cli HGETALL meas:<measurement_id>
+cd services && python - <<'EOF'   # ETag, size and time of both objects, straight from Garage
+from aic_common import storage
+s3 = storage.get_s3_client(endpoint_url="http://127.0.0.1:3900", region_name="garage",
+    aws_access_key_id="GKdeadbeefdeadbeefdeadbeefdead",
+    aws_secret_access_key="deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
+for bucket, key in (("measurements", "h1-h2/<measurement_id>.json"), ("reports", "<report_id>.json")):
+    head = s3.head_object(Bucket=bucket, Key=key)
+    print(f"{bucket}/{key}  ETag={head['ETag']}  size={head['ContentLength']}  last_modified={head['LastModified']:%Y-%m-%dT%H:%M:%SZ}")
+EOF
+```
+
+**Output:**
+
+```text
+$ curl -s -X POST http://127.0.0.1:8090/measurements/analyze …   # 2026-11-28T16:44:27Z
+{"job_id":"job-dc8d15281bb546baa3f43eecfb663ffd","measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","status":"queued"}
+
+$ curl -s http://127.0.0.1:8090/jobs/job-dc8d15281bb546baa3f43eecfb663ffd -H "$H"
+{"job_id":"job-dc8d15281bb546baa3f43eecfb663ffd","measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","status":"completed","report_id":"r-af1bc1c9ec934440bcdc8d03ce1370ab","result":{"measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+$ curl -s http://127.0.0.1:8090/measurements/m-af1bc1c9ec934440bcdc8d03ce1370ab -H "$H"
+{"measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","source_host":"h1","target_host":"h2","metric":"latency","timestamp":"2026-01-01T12:00:00Z","object_path":"measurements/h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json","status":"stored"}
+$ curl -s http://127.0.0.1:8090/reports/r-af1bc1c9ec934440bcdc8d03ce1370ab -H "$H"
+{"report_id":"r-af1bc1c9ec934440bcdc8d03ce1370ab","job_id":"job-dc8d15281bb546baa3f43eecfb663ffd","measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","measurement_timestamp":"2026-01-01T12:00:00Z","generated_at":"2026-11-28T16:44:27.713236+00:00","result":{…}}
+$ kubectl exec deploy/redis -- redis-cli HGETALL job:job-dc8d15281bb546baa3f43eecfb663ffd
+measurement_id
+m-af1bc1c9ec934440bcdc8d03ce1370ab
+status
+completed
+report_id
+r-af1bc1c9ec934440bcdc8d03ce1370ab
+$ kubectl exec deploy/redis -- redis-cli HGETALL meas:m-af1bc1c9ec934440bcdc8d03ce1370ab
+source_host
+h1
+target_host
+h2
+metric
+latency
+timestamp
+2026-01-01T12:00:00Z
+object_key
+h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json
+object_path
+measurements/h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json
+status
+stored
+$ python - …
+measurements/h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json  ETag="0587be05be82b2fe3118063ad5dae9bc"  size=211  last_modified=2026-11-28T16:44:27Z
+reports/r-af1bc1c9ec934440bcdc8d03ce1370ab.json  ETag="d04093baef3d2aa343f668b4018d43ad"  size=539  last_modified=2026-11-28T16:44:27Z
+```
+
+**Explanation:** the job has completed, with the expected result (17.4 ms average, anomaly,
+`critical`). Its state is spread over both stores: the `job:` and `meas:` hashes in Redis, the raw
+measurement in `measurements` and the report in `reports`.
+
+### 5.2 Delete Both Pods
+
+**Command:**
+
+```bash
+kubectl get pods -l 'app in (redis,garage)'
+kubectl delete pod -l 'app in (redis,garage)'
+kubectl rollout status deployment/redis --timeout=120s
+kubectl rollout status deployment/garage --timeout=120s
+kubectl get pods -l 'app in (redis,garage)'
+```
+
+**Output:**
+
+```text
+$ kubectl get pods -l 'app in (redis,garage)'   # 2026-11-28T16:44:29Z
+NAME                      READY   STATUS    RESTARTS   AGE
+garage-5d89699b6b-fjttp   1/1     Running   0          105s
+redis-7696688b9b-9zz9k    1/1     Running   0          105s
+
+$ kubectl delete pod -l 'app in (redis,garage)'
+pod "garage-5d89699b6b-fjttp" deleted from default namespace
+pod "redis-7696688b9b-9zz9k" deleted from default namespace
+
+$ kubectl rollout status deployment/redis --timeout=120s
+deployment "redis" successfully rolled out
+
+$ kubectl rollout status deployment/garage --timeout=120s
+deployment "garage" successfully rolled out
+
+$ kubectl get pods -l 'app in (redis,garage)'
+NAME                      READY   STATUS    RESTARTS   AGE
+garage-5d89699b6b-mrkrb   1/1     Running   0          11s
+redis-7696688b9b-tngsr    1/1     Running   0          11s
+```
+
+**Explanation:** both pods were replaced by new ones (new names, age 11 s), so nothing could survive
+in a process's memory. Only the PVCs connect the old pods with the new ones. The 105 s age before
+the deletion comes from an earlier collection run, which had restarted both pods once already.
+
+### 5.3 After the Restart
+
+**Command:** the same reads as in 5.1 (port-forward to Garage reopened against the new pod).
+
+**Output:**
+
+```text
+$ curl -s http://127.0.0.1:8090/jobs/job-dc8d15281bb546baa3f43eecfb663ffd -H "$H"   # 2026-11-28T16:44:44Z
+{"job_id":"job-dc8d15281bb546baa3f43eecfb663ffd","measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","status":"completed","report_id":"r-af1bc1c9ec934440bcdc8d03ce1370ab","result":{"measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+$ curl -s http://127.0.0.1:8090/measurements/m-af1bc1c9ec934440bcdc8d03ce1370ab -H "$H"
+{"measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","source_host":"h1","target_host":"h2","metric":"latency","timestamp":"2026-01-01T12:00:00Z","object_path":"measurements/h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json","status":"stored"}
+$ curl -s http://127.0.0.1:8090/reports/r-af1bc1c9ec934440bcdc8d03ce1370ab -H "$H"
+{"report_id":"r-af1bc1c9ec934440bcdc8d03ce1370ab","job_id":"job-dc8d15281bb546baa3f43eecfb663ffd","measurement_id":"m-af1bc1c9ec934440bcdc8d03ce1370ab","measurement_timestamp":"2026-01-01T12:00:00Z","generated_at":"2026-11-28T16:44:27.713236+00:00","result":{…}}
+$ kubectl exec deploy/redis -- redis-cli HGETALL job:job-dc8d15281bb546baa3f43eecfb663ffd
+measurement_id
+m-af1bc1c9ec934440bcdc8d03ce1370ab
+status
+completed
+report_id
+r-af1bc1c9ec934440bcdc8d03ce1370ab
+$ kubectl exec deploy/redis -- redis-cli HGETALL meas:m-af1bc1c9ec934440bcdc8d03ce1370ab
+source_host
+h1
+…
+status
+stored
+$ python - …
+measurements/h1-h2/m-af1bc1c9ec934440bcdc8d03ce1370ab.json  ETag="0587be05be82b2fe3118063ad5dae9bc"  size=211  last_modified=2026-11-28T16:44:27Z
+reports/r-af1bc1c9ec934440bcdc8d03ce1370ab.json  ETag="d04093baef3d2aa343f668b4018d43ad"  size=539  last_modified=2026-11-28T16:44:27Z
+```
+
+**Explanation:** every read gives the same answer as before the restart. The job is still
+`completed` with its `report_id`; the measurement metadata is unchanged; the report still has
+`generated_at` 16:44:27, so it was not written again. Both objects keep their ETag, size and
+modification time, so Garage served the bytes it had stored before the restart. Redis reloaded its
+append-only file from `redis-data`, and Garage its metadata and data from `garage-meta` and
+`garage-data`.
