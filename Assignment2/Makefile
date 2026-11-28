@@ -1,6 +1,6 @@
 # Run from bash (Git Bash on Windows): the scripts and the test recipes need it.
 MINIKUBE_PROFILE ?= minikube
-SERVICES := measurement-api storage-function analytics-function report-function
+SERVICES := measurement-api storage-function analytics-function report-function error-logger-function
 SERVICE_MANIFESTS := $(foreach service,$(SERVICES),-f knative/$(service).yaml)
 # build-and-load.sh reads it.
 export MINIKUBE_PROFILE
