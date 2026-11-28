@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 540" font-family="Liberation Sans, Arial, Helvetica, sans-serif" font-size="14">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0b1f44"/>
+    </marker>
+    <marker id="arrow-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="1130" height="540" fill="#ffffff"/>
+
+  <!-- client and API -->
+  <rect x="20" y="185" width="90" height="50" rx="6" fill="#f6f7f9" stroke="#0b1f44"/>
+  <text x="65" y="215" text-anchor="middle">client</text>
+  <line x1="110" y1="210" x2="148" y2="210" stroke="#0b1f44" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="129" y="200" text-anchor="middle" font-size="11" fill="#374151">HTTP</text>
+
+  <rect x="150" y="175" width="150" height="70" rx="6" fill="#dfe9f7" stroke="#0b1f44" stroke-width="1.5"/>
+  <text x="225" y="205" text-anchor="middle" font-weight="bold">measurement-api</text>
+  <text x="225" y="225" text-anchor="middle" font-size="12" fill="#374151">public, via Kourier</text>
+
+  <line x1="300" y1="210" x2="518" y2="210" stroke="#0b1f44" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="409" y="200" text-anchor="middle" font-size="12">measurement.created (A, B)</text>
+  <text x="409" y="228" text-anchor="middle" font-size="12">measurement.analysis.requested (C)</text>
+
+  <!-- broker -->
+  <rect x="520" y="30" width="130" height="360" rx="6" fill="#fff4d6" stroke="#0b1f44" stroke-width="1.5"/>
+  <text x="585" y="190" text-anchor="middle" font-weight="bold">Broker</text>
+  <text x="585" y="210" text-anchor="middle" font-size="12">default</text>
+  <text x="585" y="230" text-anchor="middle" font-size="11" fill="#374151">MTChannelBased,</text>
+  <text x="585" y="245" text-anchor="middle" font-size="11" fill="#374151">InMemoryChannel</text>
+  <text x="585" y="265" text-anchor="middle" font-size="11" fill="#374151">retry 5, exponential</text>
+
+  <!-- triggers: broker to functions -->
+  <line x1="650" y1="52" x2="858" y2="52" stroke="#0b1f44" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="754" y="44" text-anchor="middle" font-size="12">measurement.created</text>
+  <line x1="650" y1="152" x2="858" y2="152" stroke="#0b1f44" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="754" y="144" text-anchor="middle" font-size="12">measurement.analysis.requested</text>
+  <line x1="650" y1="252" x2="858" y2="252" stroke="#0b1f44" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="754" y="244" text-anchor="middle" font-size="12">analysis.completed</text>
+  <line x1="650" y1="352" x2="858" y2="352" stroke="#0b1f44" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="754" y="344" text-anchor="middle" font-size="12">measurement.failed</text>
+
+  <!-- emits: functions back to the broker -->
+  <line x1="860" y1="74" x2="652" y2="74" stroke="#6b7280" stroke-width="1.2" marker-end="url(#arrow-grey)"/>
+  <text x="756" y="90" text-anchor="middle" font-size="10.5" fill="#6b7280">emits measurement.analysis.requested</text>
+  <line x1="860" y1="174" x2="652" y2="174" stroke="#6b7280" stroke-width="1.2" marker-end="url(#arrow-grey)"/>
+  <text x="754" y="190" text-anchor="middle" font-size="11" fill="#6b7280">emits analysis.completed</text>
+
+  <!-- functions -->
+  <rect x="860" y="25" width="210" height="60" rx="6" fill="#eef2f8" stroke="#0b1f44" stroke-width="1.5"/>
+  <text x="965" y="51" text-anchor="middle" font-weight="bold">storage-function</text>
+  <text x="965" y="70" text-anchor="middle" font-size="11" fill="#374151">cluster-local, scales to zero</text>
+  <rect x="860" y="125" width="210" height="60" rx="6" fill="#eef2f8" stroke="#0b1f44" stroke-width="1.5"/>
+  <text x="965" y="151" text-anchor="middle" font-weight="bold">analytics-function</text>
+  <text x="965" y="170" text-anchor="middle" font-size="11" fill="#374151">cluster-local, scales to zero</text>
+  <rect x="860" y="225" width="210" height="60" rx="6" fill="#eef2f8" stroke="#0b1f44" stroke-width="1.5"/>
+  <text x="965" y="251" text-anchor="middle" font-weight="bold">report-function</text>
+  <text x="965" y="270" text-anchor="middle" font-size="11" fill="#374151">cluster-local, scales to zero</text>
+  <rect x="860" y="325" width="210" height="60" rx="6" fill="#ffffff" stroke="#0b1f44" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="965" y="351" text-anchor="middle" font-weight="bold">error-logger-function</text>
+  <text x="965" y="370" text-anchor="middle" font-size="11" fill="#374151">optional, logs only</text>
+
+  <!-- stores -->
+  <rect x="150" y="440" width="230" height="64" rx="6" fill="#e8f5e9" stroke="#1b5e20" stroke-width="1.5"/>
+  <text x="265" y="466" text-anchor="middle" font-weight="bold">Redis</text>
+  <text x="265" y="486" text-anchor="middle" font-size="12" fill="#374151">job:{job_id}, meas:{measurement_id}</text>
+  <rect x="540" y="440" width="240" height="64" rx="6" fill="#e8f5e9" stroke="#1b5e20" stroke-width="1.5"/>
+  <text x="660" y="466" text-anchor="middle" font-weight="bold">Garage (S3)</text>
+  <text x="660" y="486" text-anchor="middle" font-size="12" fill="#374151">buckets measurements, reports</text>
+
+  <!-- state access, dashed -->
+  <g stroke="#1b5e20" stroke-width="1.2" stroke-dasharray="4 4" fill="none">
+    <line x1="200" y1="245" x2="200" y2="440"/>
+    <line x1="270" y1="245" x2="600" y2="440"/>
+    <line x1="1070" y1="55" x2="1100" y2="55"/>
+    <line x1="1070" y1="155" x2="1100" y2="155"/>
+    <line x1="1070" y1="255" x2="1100" y2="255"/>
+    <polyline points="1100,55 1100,472 780,472"/>
+    <polyline points="1100,472 1100,522 340,522 340,504"/>
+  </g>
+  <text x="210" y="330" font-size="11" fill="#1b5e20">job, reads</text>
+  <text x="440" y="330" font-size="11" fill="#1b5e20">report reads</text>
+  <text x="1092" y="300" font-size="11" fill="#1b5e20" text-anchor="end">state</text>
+</svg>
