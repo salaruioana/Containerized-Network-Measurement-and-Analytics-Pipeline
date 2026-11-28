@@ -3,6 +3,8 @@
 -r measurement_api/requirements.txt
 -r storage_function/requirements.txt
 -r analytics_function/requirements.txt
+-r report_function/requirements.txt
+-r error_logger_function/requirements.txt
 pytest>=8.0,<9
 # FastAPI's TestClient runs the app in-process, no server needed.
 httpx>=0.27,<1
