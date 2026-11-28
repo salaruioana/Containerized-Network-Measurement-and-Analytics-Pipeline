@@ -66,3 +66,17 @@ the API renders CSV on read.
 - **Explanation:** one or two sentences on what the output proves, tied to the requirement.
 - Keep ids consistent within a section, so a reader can follow one `job_id` from the request to the
   logs, the Redis hash and the object.
+
+## Build
+
+From `Assignment2/`:
+
+```bash
+pip install markdown
+python docs/report/build_report.py          # print-ready HTML, then print it to report.pdf
+python docs/report/build_report.py --pdf    # report.pdf directly (pip install playwright && playwright install chromium)
+```
+
+Every build lists the slots whose file is still missing and the chapters still marked
+**Open**. The PDF shows a missing file as a highlighted "Missing" line, so a gap cannot slip
+through.
