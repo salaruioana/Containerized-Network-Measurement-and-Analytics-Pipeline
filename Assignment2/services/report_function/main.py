@@ -188,6 +188,15 @@ async def handle(request: Request) -> Response:
         # are not expected to become valid through redelivery.
         logger.error("Discarding analysis.completed event id=%s: %s", event["id"], exc)
         return Response(status_code=204)
+    except Exception as exc:
+        logger.exception(
+            "Unexpected error processing event id=%s",
+            event["id"],
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Report processing failed",
+        ) from exc
     logger.info("Successfully processed event id=%s, report_id=%s", event["id"], report_id)
 
     return Response(status_code=204)
