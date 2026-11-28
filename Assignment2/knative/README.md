@@ -1,8 +1,8 @@
 # Knative and Kubernetes resources
 
-`knative/` holds the Knative Serving and Eventing resources, `k8s/` the two plain
-Deployments that back them. Every file here is empty on purpose, and its header says what
-belongs in it. See §2.6.
+`knative/` holds the Knative Serving and Eventing resources, `k8s/` the configuration and the
+two plain Deployments that back them. `make up` applies all of them; see the main
+[`README.md`](../README.md).
 
 Apply order: `k8s/` first, so Garage and Redis answer before a function starts, then the
 broker, then the services, then the triggers.
