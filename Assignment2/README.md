@@ -50,11 +50,22 @@ curl http://127.0.0.1:8090/health -H "Host: measurement-api.default.example.com"
 ### Send Traffic
 
 The simulator sends pings between simulated hosts to the measurement API. Configure the hosts, the
-rounds, the latency range and the Host header in `scripts/simulator.yaml`.
+rounds, the latency range, `analyze`, and the Host header in `scripts/simulator.yaml`. Make sure
+the Kourier port-forward is running first so `http://127.0.0.1:8090` is reachable:
 
 ```bash
+# Terminal 1: forward Kourier to localhost:8090
+kubectl port-forward -n kourier-system svc/kourier 8090:80
+
+# Terminal 2: install dependency and run Workflow A (analyze: false in scripts/simulator.yaml)
 uv pip install -r scripts/requirements.txt
 python3 scripts/measurement_simulator.py
+
+# Workflow B: set `analyze: true` in scripts/simulator.yaml (or pass a copy with --config)
+python3 scripts/measurement_simulator.py --config scripts/simulator.yaml
+
+# Check a submitted job or report
+curl http://127.0.0.1:8090/jobs/<job_id> -H "Host: measurement-api.default.example.com"
 ```
 
 ### Run the Public API Tests
