@@ -30,8 +30,8 @@ The code reads its configuration from the environment only. The variable names a
 
 | Object | Kind | Keys | Used by |
 |---|---|---|---|
-| `pipeline-config` | ConfigMap | `S3_ENDPOINT`, `S3_REGION`, `REDIS_HOST`, `REDIS_PORT`, `BROKER_URL`, `LOG_LEVEL` | all four services |
-| `pipeline-secrets` | Secret | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | all four services, Garage |
+| `pipeline-config` | ConfigMap | `S3_ENDPOINT`, `S3_REGION`, `REDIS_HOST`, `REDIS_PORT`, `BROKER_URL`, `LOG_LEVEL` | all five services |
+| `pipeline-secrets` | Secret | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | all five services, Garage |
 | `garage-secrets` | Secret | `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN` | Garage only |
 
 All three live in `k8s/config.yaml` and hold the demo values of `.env.example`.
@@ -44,6 +44,10 @@ All three live in `k8s/config.yaml` and hold the demo values of `.env.example`.
 | `storage-function` | `knative/storage-function.yaml` | `dev.local/storage-function:dev` | cluster-local |
 | `analytics-function` | `knative/analytics-function.yaml` | `dev.local/analytics-function:dev` | cluster-local |
 | `report-function` | `knative/report-function.yaml` | `dev.local/report-function:dev` | cluster-local |
+| `error-logger-function` | `knative/error-logger-function.yaml` | `dev.local/error-logger-function:dev` | cluster-local |
+
+The error logger is the optional consumer of `measurement.failed` that the assignment allows: it
+only logs the failure, and no other service depends on it.
 
 The Triggers and the `Host` header depend on these names. Backing services are `redis:6379` and
 `garage:3900`.
@@ -56,7 +60,7 @@ replace the package name. Each `requirements.txt` pins `cloudevents>=1.10,<2`, a
 has a `-r <service>/requirements.txt` line in `services/requirements-dev.txt`.
 
 The build context is `services/`, so every image can copy `aic_common`.
-`scripts/build-and-load.sh` builds and loads all four.
+`scripts/build-and-load.sh` builds and loads all five.
 
 ### Knative Service skeleton
 

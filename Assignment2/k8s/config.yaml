@@ -1,4 +1,4 @@
-# Configuration for the four services and Garage. Demo values, identical to
+# Configuration for the services and Garage. Demo values, identical to
 # .env.example; the graded cluster injects its own.
 apiVersion: v1
 kind: ConfigMap
