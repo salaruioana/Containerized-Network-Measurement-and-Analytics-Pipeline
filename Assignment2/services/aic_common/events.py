@@ -21,7 +21,9 @@ from aic_common.contract import AnalyticsResult, EventSources, EventTypes
 
 logger = logging.getLogger("aic-events")
 
-DEFAULT_TIMEOUT = 5.0
+# The broker on InMemoryChannel answers only after the subscriber has answered,
+# including its own emit, so one emit can wait for every cold start down the chain.
+DEFAULT_TIMEOUT = 30.0
 
 ALL_EVENT_TYPES: frozenset[str] = frozenset(
     {
