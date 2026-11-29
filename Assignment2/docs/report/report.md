@@ -230,3 +230,4 @@ in `evidence/` comes from our own runs on our cluster, and every member can expl
   README, of sections of the report, which were checked against the manifests, the code and the measured outputs.
 
 > **Open:** one line for each person on their use of AI.
+- **Report Function and Error Logger Function (Ioana Salaru, ChatGPT):** AI assistance was used to discuss implementation details, debug issues, design and refine unit and integration tests, and prepare the documentation. All suggested changes were reviewed, implemented, and tested by the author.
