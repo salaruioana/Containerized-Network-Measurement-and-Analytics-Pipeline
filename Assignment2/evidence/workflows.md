@@ -6,19 +6,19 @@ Evidence for the "Workflow tests" of the assignment, in the team format: **comma
 |---|---|---|
 | initial `202` response | A | captured (§1, from `raw-object-evidence.md`) |
 | | B | captured (§2, from `eventing-trace.md`) |
-| | C | **pending** (§3) |
+| | C | captured (§3.2) |
 | job transitions `queued` → terminal status | A | captured (§1, from `raw-object-evidence.md`) |
 | | B | captured (§2): final job and the status change of each function in its log |
-| | C | **pending** (§3) |
+| | C | captured (§3.2): final job and the status change of each function in its log |
 | raw measurement object | A | captured (§1, from `raw-object-evidence.md`) |
-| final report | B | result captured (§2); report document **pending** (§4) |
-| | C | **pending** (§3) |
-| JSON and CSV of the same report | B | **pending** (§4) |
-| `404` for an unknown measurement in Workflow C | C | captured without the full pipeline (§5.2); full run **pending** (§3.3) |
+| final report | B | result captured (§2) |
+| | C | captured (§3.2, §4) |
+| JSON and CSV of the same report | C | captured (§4) |
+| `404` for an unknown measurement in Workflow C | C | captured on the full cluster (§3.3) and without the pipeline (§5.2) |
 | Bruno collection | all | full cluster: 11 of 11 (report §4.1, 28 Nov); API alone: 8 of 11 (§5.2) |
 | black-box API suite | all | full cluster: 30 of 30 (report §4.1, 28 Nov); API alone: 19 of 30 (§5.3) |
 
-> **Pending** sections list the exact commands. Their output blocks are filled in from a run on the full cluster (`make up`); nothing in them is reconstructed or estimated.
+> §3 and §4 come from one shell session on the full cluster (`make up`, 30 Nov 2026); nothing in them is reconstructed or estimated.
 
 ---
 
@@ -123,40 +123,91 @@ report-function:    08:24:09,011 Job job-4697f999… completed with report r-81f
 
 ## 3. Workflow C: analyse a stored measurement
 
-**Status: pending.**
+**Source:** run on 30 Nov 2026 against the full cluster, directly after `make up`.
 
 ### 3.1 Store a measurement first (Workflow A)
+
+**Command:**
 
 ```bash
 ACK=$(curl -s -X POST $API/measurements -H "$H" -H "Content-Type: application/json" \
   -d '{"source_host":"h1","target_host":"h2","metric":"latency","values_ms":[10,11,13,12,15],"timestamp":"2026-06-22T10:00:00Z"}')
+echo "$ACK"
 JOB_A=$(echo "$ACK" | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])')
 M_A=$(echo "$ACK" | python3 -c 'import sys, json; print(json.load(sys.stdin)["measurement_id"])')
 poll "$JOB_A"
 ```
+
+**Output:**
+
+```text
+{"job_id":"job-4e1e869d50c64b80b5bdff3851d99649","measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","status":"queued"}
+19:16:04.560 completed
+{"job_id":"job-4e1e869d50c64b80b5bdff3851d99649","measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","status":"completed"}
+```
+
+**Explanation:** Workflow A stores `m-1b8d4cdc…` and completes without a report, as in §1. This is the measurement Workflow C analyses.
 
 ### 3.2 Analyse it with its own threshold
 
 **Command:**
 
 ```bash
-ACK=$(curl -s -X POST $API/measurements/$M_A/analyze -H "$H" -H "Content-Type: application/json" \
-  -d '{"analysis":"latency_summary","threshold_ms":25}')
+ACK=$(curl -s -w '\nHTTP %{http_code}' -X POST $API/measurements/$M_A/analyze -H "$H" \
+  -H "Content-Type: application/json" -d '{"analysis":"latency_summary","threshold_ms":25}')
 echo "$ACK"
-JOB_C=$(echo "$ACK" | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])')
+JOB_C=$(echo "$ACK" | head -1 | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])')
 poll "$JOB_C"
 curl -s $API/reports/r-${M_A#m-} -H "$H" | python3 -m json.tool
+for f in analytics-function report-function storage-function; do
+  kubectl logs -l serving.knative.dev/service=$f -c user-container --tail=-1 | grep "$JOB_C"
+done
 ```
 
 **Output:**
 
 ```text
-[PENDING: 202 with a new job_id and the same measurement_id]
-[PENDING: status changes queued → analyzed → completed]
-[PENDING: report JSON]
+{"job_id":"job-6b9962086e9147538727738331c0493e","measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","status":"queued"}
+HTTP 202
+19:16:04.932 completed
+{"job_id":"job-6b9962086e9147538727738331c0493e","measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","status":"completed","report_id":"r-1b8d4cdc6a6f416b9d237348633a2cc5","result":{"measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":12.2,"min_latency_ms":10,"max_latency_ms":15,"jitter_ms":1.8,"threshold_ms":25,"anomaly_detected":false,"quality":"nominal"}}
 ```
 
-**Expected:** average 12.2, min 10, max 15, `threshold_ms` 25, `anomaly_detected` false, `quality` nominal; no `stored` state, because the measurement was already stored.
+```json
+{
+    "report_id": "r-1b8d4cdc6a6f416b9d237348633a2cc5",
+    "job_id": "job-6b9962086e9147538727738331c0493e",
+    "measurement_id": "m-1b8d4cdc6a6f416b9d237348633a2cc5",
+    "measurement_timestamp": "2026-06-22T10:00:00Z",
+    "generated_at": "2026-11-30T19:16:04.880451+00:00",
+    "result": {
+        "measurement_id": "m-1b8d4cdc6a6f416b9d237348633a2cc5",
+        "metric": "latency",
+        "unit": "ms",
+        "sample_count": 5,
+        "average_latency_ms": 12.2,
+        "min_latency_ms": 10,
+        "max_latency_ms": 15,
+        "jitter_ms": 1.8,
+        "threshold_ms": 25,
+        "anomaly_detected": false,
+        "quality": "nominal"
+    }
+}
+```
+
+The status change written by each function, from its log (excerpt; the storage function has no line for this job):
+
+```text
+analytics-function: 19:16:04,651 Received event id=7bd434fe… type=measurement.analysis.requested source=/measurement-api job_id=job-6b996208…
+analytics-function: 19:16:04,889 Emitted event id=663b084b… type=analysis.completed source=/analytics-function job_id=job-6b996208… incoming_id=7bd434fe…
+analytics-function: 19:16:04,889 Job job-6b996208… analyzed (latency, nominal)
+report-function:    19:16:04,809 Received event id=663b084b… type=analysis.completed source=/analytics-function job_id=job-6b996208…
+report-function:    19:16:04,886 Stored report r-1b8d4cdc… for job job-6b996208…
+report-function:    19:16:04,887 Job job-6b996208… completed with report r-1b8d4cdc… (event id=663b084b…)
+```
+
+**Explanation:** The API answers `202` with a new `job_id` and the same `measurement_id`; the measurement is not stored again. The API emits `measurement.analysis.requested` itself (`source=/measurement-api`), so the job goes `queued → analyzed → completed` and the storage function never sees it, which is why it has no log line for this job. The analytics function reads the stored samples and applies the threshold from the request (25 ms): average 12.2 ms, min 10, max 15, jitter 1.8, no anomaly, `nominal`, the numbers the assignment expects. The report gets `r-` + the measurement suffix. As in §2 the run took well under a second, so `poll` saw only `completed`; the function logs show the transitions. The analytics function writes its `analyzed` line after the Broker accepted `analysis.completed` (it sets the status first, see `docs/analytics-function-section.md`), so that line is timestamped after the report function already received the event.
 
 ### 3.3 Unknown measurement: `404` and no job
 
@@ -172,33 +223,63 @@ kubectl exec deploy/redis -- redis-cli --scan --pattern 'job:*' | wc -l
 **Output:**
 
 ```text
-[PENDING: job count before, the 404 answer, job count after (unchanged)]
+2
+{"error":"measurement not found"}
+HTTP 404
+2
 ```
 
-**Explanation:** [PENDING.]
+**Explanation:** Before the request Redis holds two jobs, those of §3.1 and §3.2. The API looks up `meas:m-does-not-exist`, finds nothing and answers `404` with the error format before it creates a job or emits an event, so the job count is still 2 afterwards.
 
 ---
 
 ## 4. The same report as JSON and as CSV
 
-**Status: pending.**
+**Source:** the Workflow C report from §3.2, same session.
 
 **Command:**
 
 ```bash
-curl -s -i $API/reports/r-81f0a86b1a244546bc6f73dee5c7844b -H "$H"
-curl -s -i "$API/reports/r-81f0a86b1a244546bc6f73dee5c7844b?format=csv" -H "$H"
+R=r-${M_A#m-}
+curl -s -i $API/reports/$R -H "$H"
+curl -s -i "$API/reports/$R?format=csv" -H "$H"
 kubectl exec deploy/garage -- /garage bucket info reports
 ```
 
 **Output:**
 
 ```text
-[PENDING: JSON response with headers]
-[PENDING: CSV response with Content-Type: text/csv, 1 header row and 1 data row]
+HTTP/1.1 200 OK
+content-length: 507
+content-type: application/json
+date: Mon, 30 Nov 2026 19:16:04 GMT
+server: envoy
+x-envoy-upstream-service-time: 3
+
+{"report_id":"r-1b8d4cdc6a6f416b9d237348633a2cc5","job_id":"job-6b9962086e9147538727738331c0493e","measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","measurement_timestamp":"2026-06-22T10:00:00Z","generated_at":"2026-11-30T19:16:04.880451+00:00","result":{"measurement_id":"m-1b8d4cdc6a6f416b9d237348633a2cc5","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":12.2,"min_latency_ms":10,"max_latency_ms":15,"jitter_ms":1.8,"threshold_ms":25,"anomaly_detected":false,"quality":"nominal"}}
 ```
 
-**Explanation:** [PENDING. Point to check: the CSV columns are exactly the fields of `result` and the `reports` bucket holds only `.json` objects (see `evidence/garage-and-redis.md` for the bucket listing), because the API renders CSV on every read and never stores it.]
+```text
+HTTP/1.1 200 OK
+content-length: 217
+content-type: text/csv; charset=utf-8
+date: Mon, 30 Nov 2026 19:16:04 GMT
+server: envoy
+x-envoy-upstream-service-time: 2
+
+measurement_id,metric,unit,sample_count,average_latency_ms,min_latency_ms,max_latency_ms,jitter_ms,threshold_ms,anomaly_detected,quality
+m-1b8d4cdc6a6f416b9d237348633a2cc5,latency,ms,5,12.2,10,15,1.8,25,false,nominal
+```
+
+`garage bucket info reports` (excerpt):
+
+```text
+Size:            539 B (539 B)
+Objects:         1
+Global alias:    reports
+```
+
+**Explanation:** Both answers are the same stored report. The JSON is the report document; the CSV has one header row and one data row whose columns are exactly the fields of `result`, in the same order. After both reads the `reports` bucket of the fresh cluster holds one object, the JSON report of §3.2: the API renders CSV on every read and never stores it (see `evidence/garage-and-redis.md` §3 for a listing after 30 reports).
 
 ---
 
