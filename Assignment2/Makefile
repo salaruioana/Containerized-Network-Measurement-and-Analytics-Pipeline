@@ -7,6 +7,8 @@ export MINIKUBE_PROFILE
 # Where the tests reach the API: the Kourier port-forward and its Host header.
 API ?= http://127.0.0.1:8090
 HOST ?= measurement-api.default.example.com
+# Where the Error Logger integration test posts CloudEvents: the Broker ingress port-forward.
+BROKER_INGRESS ?= http://127.0.0.1:8081/default/default
 
 .PHONY: cluster up down test test-unit test-api test-bruno
 
@@ -38,10 +40,12 @@ down:
 	-kubectl delete --ignore-not-found -f knative/broker.yaml
 	-kubectl delete --ignore-not-found -f k8s/
 
-# Kourier is only reachable through a port-forward, which lives for one recipe.
+# Kourier and the Broker ingress are only reachable through port-forwards,
+# which live for one recipe.
 define with_forward
-kubectl port-forward -n kourier-system svc/kourier 8090:80 >/dev/null 2>&1 & PF=$$!; sleep 3; \
-$(1); RC=$$?; kill $$PF 2>/dev/null; exit $$RC
+kubectl port-forward -n kourier-system svc/kourier 8090:80 >/dev/null 2>&1 & PF1=$$!; \
+kubectl port-forward -n knative-eventing svc/broker-ingress 8081:80 >/dev/null 2>&1 & PF2=$$!; \
+sleep 3; $(1); RC=$$?; kill $$PF1 $$PF2 2>/dev/null; exit $$RC
 endef
 
 test: test-unit test-api test-bruno
@@ -50,7 +54,7 @@ test-unit:
 	cd services && pytest
 
 test-api:
-	$(call with_forward,cd tests && API_BASE_URL=$(API) API_HOST_HEADER=$(HOST) pytest)
+	$(call with_forward,cd tests && API_BASE_URL=$(API) API_HOST_HEADER=$(HOST) BROKER_INGRESS_URL=$(BROKER_INGRESS) pytest)
 
 # Needs Node.js for npx.
 test-bruno:
