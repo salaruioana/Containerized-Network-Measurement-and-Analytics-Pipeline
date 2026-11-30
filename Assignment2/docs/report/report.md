@@ -231,3 +231,4 @@ in `evidence/` comes from our own runs on our cluster, and every member can expl
 
 > **Open:** one line for each person on their use of AI.
 - **Report Function and Error Logger Function (Ioana Salaru, ChatGPT):** AI assistance was used to discuss implementation details, debug issues, design and refine unit and integration tests, and prepare the documentation. All suggested changes were reviewed, implemented, and tested by the author.
+- **Analytics Function and events module (Attila Léhárt, Claude Code):** I used AI to help refine the code and tests of qos.py, the analytics handler and events.py, and reviewed and tested every change myself. It drafted the Analytics section of the report, which I checked against qos.py, the handler and state.py. It drafted evidence/eventing-trace.md and evidence/scale-to-zero.md. I ran the commands on our cluster myself and put my outputs into them.
