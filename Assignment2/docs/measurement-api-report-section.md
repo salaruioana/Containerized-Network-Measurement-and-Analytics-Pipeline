@@ -2,8 +2,6 @@
 
 *Owner: Yaron. Code: `services/measurement_api/`, tests: `services/tests/test_measurement_api.py`, manifest: `knative/measurement-api.yaml`. Request and id rules: `docs/api-convention.md`.*
 
-> Draft for the report editor (Ioana). The workflow evidence is in `evidence/workflows.md`. Items marked pending there and here still need a run on the complete cluster.
-
 ## Role
 
 The measurement API is the only public Knative Service and the only component a client talks to. It validates a request, mints the ids, writes the job as `queued` in Redis and emits one CloudEvent to the broker. For reads it combines what the functions wrote: jobs and measurement metadata from Redis, reports from the `reports` bucket in Garage. It never stores a measurement, computes an analysis or writes a report, and it never waits for the pipeline: every `POST` answers `202` as soon as the broker accepted the event.
@@ -97,7 +95,6 @@ INFO measurement-api: Accepted job_id=job-9cb67f93712c4bb8a16e17d012a8dab8 measu
 
 - Workflow B: captured on the full cluster (30 Nov, `evidence/eventing-trace.md`, summarized in `evidence/workflows.md` §2): `202 queued`, then `stored`, `analyzed` and `completed` in the function logs; the job's `result` with average 17.4 ms, max 45, `anomaly_detected: true`, `quality: critical`. The API's `Accepted … event_id=c6524e61…` line matches the storage function's receive line for the same event ID.
 
-Pending (commands ready in `evidence/workflows.md` §3–§4):
+- Workflow C: captured on the full cluster (30 Nov, `evidence/workflows.md` §3): on a Workflow A measurement with `threshold_ms: 25`, `queued → analyzed → completed`, average 12.2 ms, `quality: nominal`; `404` on an unknown measurement with no new job in Redis.
 
-- Workflow C on the Workflow A measurement with `threshold_ms: 25`: average 12.2 ms, `quality: nominal`; `404` on an unknown measurement with no new job in Redis.
-- The same report as JSON and as CSV (1 header row, 1 data row).
+- The same report as JSON and as CSV (30 Nov, `evidence/workflows.md` §4): one header row and one data row, and the `reports` bucket still holds only the JSON object.
