@@ -11,9 +11,10 @@ Evidence for the "Workflow tests" of the assignment, in the team format: **comma
 | | B | captured (§2): final job and the status change of each function in its log |
 | | C | captured (§3.2): final job and the status change of each function in its log |
 | raw measurement object | A | captured (§1, from `raw-object-evidence.md`) |
-| final report | B | result captured (§2) |
+| final report | B | captured (§2.1) |
 | | C | captured (§3.2, §4) |
-| JSON and CSV of the same report | C | captured (§4) |
+| JSON and CSV of the same report | B | captured (§2.1) |
+| | C | captured (§4) |
 | `404` for an unknown measurement in Workflow C | C | captured on the full cluster (§3.3) and without the pipeline (§5.2) |
 | Bruno collection | all | full cluster: 11 of 11 (report §4.1, 28 Nov); API alone: 8 of 11 (§5.2) |
 | black-box API suite | all | full cluster: 30 of 30 (report §4.1, 28 Nov); API alone: 19 of 30 (§5.3) |
@@ -118,6 +119,57 @@ report-function:    08:24:09,011 Job job-4697f999… completed with report r-81f
 ```
 
 **Explanation:** The API answers `202` with `status: queued`. The job then passes through `stored` (storage function), `analyzed` (analytics function) and `completed` (report function); each function logs its transition. The final job carries `report_id` = `r-` + the measurement suffix and the result the API joined in from the report: average 17.4 ms, min 9, max 45, jitter 18.0 and `critical`, because the 45 ms sample is above the 30 ms threshold. These are the numbers the assignment expects. The run took about two seconds, too short to see `stored` and `analyzed` by polling the API, so the transitions are shown by the function logs; the `poll` helper in §0 can show them through the API on a slower (cold) run.
+
+### 2.1 The final report of a Workflow B job, as JSON and as CSV
+
+**Source:** a second Workflow B run with the same body, on 1 Dec 2026 on the full cluster, with the setup of §0.
+
+**Command:**
+
+```bash
+ACK=$(curl -s -w '\nHTTP %{http_code}' -X POST $API/measurements/analyze -H "$H" -H "Content-Type: application/json" \
+  -d '{"source_host":"h1","target_host":"h2","metric":"latency","values_ms":[10,11,9,45,12],"unit":"ms","timestamp":"2026-01-01T12:00:00Z","analysis":"latency_summary","threshold_ms":30}')
+echo "$ACK"
+JOB=$(echo "$ACK" | head -1 | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])')
+M=$(echo "$ACK" | head -1 | python3 -c 'import sys, json; print(json.load(sys.stdin)["measurement_id"])')
+poll "$JOB"
+curl -s -i $API/reports/r-${M#m-} -H "$H"
+curl -s -i "$API/reports/r-${M#m-}?format=csv" -H "$H"
+```
+
+**Output:**
+
+```text
+{"job_id":"job-b711bda7d4b24c70ac5472f52a161533","measurement_id":"m-1f6f8063e27540418560cd1d2235e9f3","status":"queued"}
+HTTP 202
+21:13:17.954 completed
+{"job_id":"job-b711bda7d4b24c70ac5472f52a161533","measurement_id":"m-1f6f8063e27540418560cd1d2235e9f3","status":"completed","report_id":"r-1f6f8063e27540418560cd1d2235e9f3","result":{"measurement_id":"m-1f6f8063e27540418560cd1d2235e9f3","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+```
+
+```text
+HTTP/1.1 200 OK
+content-length: 507
+content-type: application/json
+date: Tue, 01 Dec 2026 21:13:17 GMT
+server: envoy
+x-envoy-upstream-service-time: 6
+
+{"report_id":"r-1f6f8063e27540418560cd1d2235e9f3","job_id":"job-b711bda7d4b24c70ac5472f52a161533","measurement_id":"m-1f6f8063e27540418560cd1d2235e9f3","measurement_timestamp":"2026-01-01T12:00:00Z","generated_at":"2026-12-01T21:13:17.295889+00:00","result":{"measurement_id":"m-1f6f8063e27540418560cd1d2235e9f3","metric":"latency","unit":"ms","sample_count":5,"average_latency_ms":17.4,"min_latency_ms":9,"max_latency_ms":45,"jitter_ms":18.0,"threshold_ms":30,"anomaly_detected":true,"quality":"critical"}}
+```
+
+```text
+HTTP/1.1 200 OK
+content-length: 217
+content-type: text/csv; charset=utf-8
+date: Tue, 01 Dec 2026 21:13:17 GMT
+server: envoy
+x-envoy-upstream-service-time: 5
+
+measurement_id,metric,unit,sample_count,average_latency_ms,min_latency_ms,max_latency_ms,jitter_ms,threshold_ms,anomaly_detected,quality
+m-1f6f8063e27540418560cd1d2235e9f3,latency,ms,5,17.4,9,45,18.0,30,true,critical
+```
+
+**Explanation:** The stored report of the Workflow B job: `report_id` is `r-` + the measurement suffix, it records the producing `job_id`, the measurement's own timestamp and `generated_at`, and embeds the result the job showed (17.4 ms average, `critical`). The CSV is the same `result` as one header row and one data row. This job is also the one replayed in the idempotency test (`evidence/idempotency.md` §2).
 
 ---
 
