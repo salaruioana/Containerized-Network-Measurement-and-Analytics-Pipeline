@@ -1,4 +1,3 @@
-
 """Replay the same CloudEvent twice through the Knative Broker.
 
 Usage (from the Assignment2 directory):
