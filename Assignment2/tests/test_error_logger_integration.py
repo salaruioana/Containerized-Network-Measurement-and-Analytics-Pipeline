@@ -21,6 +21,8 @@ NAMESPACE = "default"
 SERVICE_LABEL = "serving.knative.dev/service=error-logger-function"
 
 DELIVERY_TIMEOUT_SECONDS = 40
+# The Broker answers once the subscriber has, so a cold Error Logger delays the 202.
+REQUEST_TIMEOUT_SECONDS = 30
 POLL_INTERVAL_SECONDS = 1
 
 
@@ -52,7 +54,7 @@ def test_measurement_failed_reaches_error_logger():
         BROKER_INGRESS_URL,
         headers=headers,
         json=body,
-        timeout=10,
+        timeout=REQUEST_TIMEOUT_SECONDS,
     )
 
     assert response.status_code == 202, response.text
