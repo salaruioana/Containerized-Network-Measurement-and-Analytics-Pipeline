@@ -1,5 +1,7 @@
 # Error Logger Function
 
+*Owner: Ioana Salaru. Code: `services/error_logger_function/main.py`. Tests: `services/tests/test_error_logger_function.py`, `tests/test_error_logger_integration.py`. Manifest: `knative/error-logger-function.yaml`.*
+
 The Error Logger Function is a private Knative Service that consumes `measurement.failed` CloudEvents through the Knative Broker. It processes failure events and records structured error information in the service logs.
 
 ## Failure Event Processing

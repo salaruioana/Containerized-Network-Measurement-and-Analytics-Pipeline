@@ -1,5 +1,7 @@
 # Report Function
 
+*Owner: Ioana Salaru. Code: `services/report_function/main.py`. Tests: `services/tests/test_report.py`. Manifest: `knative/report-function.yaml`. Evidence: `evidence/idempotency.md`.*
+
 The Report Function is a private Knative Service that consumes `analysis.completed` CloudEvents through the Knative Broker. It generates and stores the final JSON report in the `reports` Garage bucket and updates the corresponding job in Redis.
 
 ## Report Generation
@@ -19,7 +21,7 @@ Before storing the report, the function validates the job identifier, checks tha
 
 ## Storage and Job Completion
 
-The report is written to the `reports` bucket in Garage using a key derived from its report ID. After a successful write, the function updates the Redis job by recording the `report_id` and transitioning its status to `COMPLETED`. These two Redis updates are performed through `complete_job_with_report`.
+The report is written to the `reports` bucket in Garage using a key derived from its report ID. After a successful write, the function updates the Redis job by recording the `report_id` and setting its status to `completed`. These two Redis updates are performed through `complete_job_with_report`.
 
 The report itself is stored in Garage, while Redis retains the report reference and job state. The Report Function does not expose a report retrieval endpoint. Clients retrieve reports through the Measurement API using `GET /reports/{report_id}`.
 
@@ -35,7 +37,7 @@ A new analysis of an existing measurement also overwrites the previous report. T
 
 Malformed CloudEvents are discarded with HTTP `204`, since redelivery cannot correct an invalid event. Events referring to unknown jobs, invalid identifiers, inconsistent measurement IDs, or invalid job-state transitions are also discarded with HTTP `204`.
 
-If writing the report to Garage fails, the function attempts to mark the job as `FAILED_REPORT_STORAGE` in Redis and returns HTTP `500`. This allows the Knative Broker to retry delivery. If Garage succeeds but the Redis completion update fails, the error is propagated and the function also returns HTTP `500`, allowing the same event to be retried.
+If writing the report to Garage fails, the function attempts to mark the job as `failed_report_storage` in Redis and returns HTTP `500`. This allows the Knative Broker to retry delivery. If Garage succeeds but the Redis completion update fails, the error is propagated and the function also returns HTTP `500`, allowing the same event to be retried.
 
 The function logs successful report storage, job completion, and processing failures. It does not emit a `measurement.failed` event in its current implementation.
 

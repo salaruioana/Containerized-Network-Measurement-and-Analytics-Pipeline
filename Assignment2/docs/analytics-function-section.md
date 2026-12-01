@@ -31,7 +31,7 @@ Every result also has `metric`, `unit` (the client's, otherwise `ms` or `mbps`),
 
 A result is an anomaly when packet loss is above 5 % or, for latency and jitter, when the largest sample is above `threshold_ms` (default 30 ms). A sample equal to the threshold is no breach.
 
-Quality is `critical` on an anomaly. It is `nominal` when there is no loss and, for latency and jitter, the average is at most 0.6 · `threshold_ms`. Everything else is `degraded`, so any loss at all rules out `nominal`. Throughput has no delay rule, so only lo1s decides its quality.
+Quality is `critical` on an anomaly. It is `nominal` when there is no loss and, for latency and jitter, the average is at most 0.6 · `threshold_ms`. Everything else is `degraded`, so any loss at all rules out `nominal`. Throughput has no delay rule, so only loss decides its quality.
 
 Workflow C can judge the same samples against a new threshold. The statistics stay the same; only `threshold_ms`, `anomaly_detected` and `quality` change.
 
