@@ -48,7 +48,7 @@ All errors are `{"error": "..."}`, including FastAPI's own `404`/`405`: `400` in
 ## Tests
 
 - **Unit tests** (`cd services && pytest tests/test_measurement_api.py`, no cluster): 30 passed. FastAPI dependency overrides inject fakeredis, a fake S3 that fails on any write and a recording `emit()` that serializes each event exactly like the real one and checks that the job was already `queued` when it was called.
-- **Black-box suite** (`make test-api`) on the complete cluster: 30 passed; **Bruno** (`make test-bruno`): 11 of 11 requests, 12 of 12 assertions (report §4.1, 28 Nov 2026).
+- **Black-box suite** (`make test-api`) on the complete cluster: 31 passed; **Bruno** (`make test-bruno`): 11 of 11 requests, 12 of 12 assertions (report §4.1, 1 Dec 2026).
 - Before the functions were deployed, the API alone already passed the 19 black-box tests that do not need the pipeline and 8 of 11 Bruno requests; the other 3 returned correct `404`s because `meas:` and the report are written by the functions (`evidence/workflows.md` §5.2, §5.3).
 
 ## Evidence

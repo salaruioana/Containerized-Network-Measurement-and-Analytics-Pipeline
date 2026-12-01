@@ -16,8 +16,8 @@ Evidence for the "Workflow tests" of the assignment, in the team format: **comma
 | JSON and CSV of the same report | B | captured (§2.1) |
 | | C | captured (§4) |
 | `404` for an unknown measurement in Workflow C | C | captured on the full cluster (§3.3) and without the pipeline (§5.2) |
-| Bruno collection | all | full cluster: 11 of 11 (report §4.1, 28 Nov); API alone: 8 of 11 (§5.2) |
-| black-box API suite | all | full cluster: 30 of 30 (report §4.1, 28 Nov); API alone: 19 of 30 (§5.3) |
+| Bruno collection | all | full cluster: 11 of 11 (report §4.1, 1 Dec); API alone: 8 of 11 (§5.2) |
+| black-box API suite | all | full cluster: 31 of 31 (report §4.1, 1 Dec); API alone: 19 of the then 30 (§5.3) |
 
 > §3 and §4 come from one shell session on the full cluster (`make up`, 30 Nov 2026); nothing in them is reconstructed or estimated.
 

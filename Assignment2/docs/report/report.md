@@ -153,12 +153,13 @@ timeout fixed it.
 ### 4.1 Automated Tests
 
 Three automated suites run with one command each (`make test` runs all three). All passed on the
-cluster on Nov 28, 2026, both after `make up` and when started with every service scaled to zero.
+cluster on Nov 28, 2026 right after `make up`, and again on Dec 1, 2026, started with every
+service scaled to zero.
 
 | Suite | What it covers | Result |
 |---|---|---|
 | Unit tests (`services/tests/`), no cluster: `fakeredis` with the Lua scripts, `moto` for S3, a stub Broker | Analytics rules (51), measurement API (30), report (21), state module (20), events module (19), storage module (12), storage function (11), analytics function (10), error logger (4) | 178 passed |
-| Black-box suite (`tests/`), HTTP through Kourier only | The template's 6 public tests, plus 24 of ours: Workflows B and C with the assignment's numbers, the report as JSON and CSV, a second analysis of one measurement, Workflow A with analysis fields, `400` and `404` cases with no job created | 30 passed |
+| Black-box suite (`tests/`), HTTP through Kourier only | The template's 6 public tests, plus 25 of ours: Workflows B and C with the assignment's numbers, the report as JSON and CSV, a second analysis of one measurement, Workflow A with analysis fields, `400` and `404` cases with no job created, and a `measurement.failed` event posted to the Broker ingress that must appear in the error logger's log | 31 passed |
 | Bruno collection (`bruno/`), via the CLI | 11 requests, one per endpoint and error case, each with its status assertion | 11 passed, 12 of 12 assertions |
 
 **Table 5 – Automated tests.** The `503` path, where the Broker rejects an event, cannot be provoked

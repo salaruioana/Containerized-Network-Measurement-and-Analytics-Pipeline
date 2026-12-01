@@ -147,8 +147,9 @@ event was accepted, and Knative documents that mode as losing events. We raised 
   with global aliases; Redis with `appendonly yes`; and the persistence check, in which a job, its
   measurement metadata, its report and both objects were unchanged after deleting the Redis and Garage
   pods.
-- **Black-box suite (`tests/`):** the 6 tests of the template plus 24 of ours (Workflows B and C
-  with the expected numbers, report as JSON and CSV, `400` and `404` cases). It speaks HTTP only,
-  through Kourier. 30 of 30 passed on the cluster, also when started with every service at zero.
-- **`make test`:** green on the fresh cluster: 178 unit tests, 30 black-box tests and the 11
+- **Black-box suite (`tests/`):** the 6 tests of the template plus 25 of ours (Workflows B and C
+  with the expected numbers, report as JSON and CSV, `400` and `404` cases, one `measurement.failed`
+  event to the error logger). It speaks HTTP only, through Kourier and, for the error logger, the
+  Broker ingress. 31 of 31 passed on the cluster, also when started with every service at zero.
+- **`make test`:** green on the fresh cluster: 178 unit tests, 31 black-box tests and the 11
   requests of the Bruno collection.
