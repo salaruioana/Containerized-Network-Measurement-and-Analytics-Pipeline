@@ -2,8 +2,8 @@
 
 A measurement API and four functions on Knative, connected only by CloudEvents through a Knative
 Broker. Job state and measurement metadata are in Redis; raw measurements and reports are in Garage.
-[`CONTRACT.md`](CONTRACT.md) fixes the endpoints, events, statuses and results. The report is in
-[`docs/report/`](docs/report/README.md).
+[`CONTRACT.md`](CONTRACT.md) fixes the endpoints, events, statuses and results. The report is
+[`report.pdf`](report.pdf); its sources and build script are in [`docs/report/`](docs/report/README.md).
 
 ```
 client -> measurement-api -> broker -- measurement.created ------------> storage-function
@@ -72,19 +72,21 @@ pip install -r services/requirements-dev.txt -r tests/requirements.txt
 | Command | Runs | Needs |
 |---|---|---|
 | `make test-unit` | The unit tests of all services (`services/tests/`), with `fakeredis` and `moto` instead of Redis and Garage | Nothing running |
-| `make test-api` | The black-box suite (`tests/`): the template's public tests plus ours for Workflows B and C, the report as JSON and CSV, and the 400 and 404 cases | `make up` |
+| `make test-api` | The black-box suite (`tests/`): the template's public tests plus ours for Workflows B and C, the report as JSON and CSV, the 400 and 404 cases, and a `measurement.failed` event through the Broker to the error logger | `make up` |
 | `make test-bruno` | The Bruno collection (`bruno/`) with the **Port-forward** environment | `make up`, Node.js |
 | `make test` | All three | `make up`, Node.js |
 
 `make test-api` and `make test-bruno` open their own Kourier port-forward on 8090 and close it
-afterwards. Without `make`, from this directory:
+afterwards; `make test-api` also forwards the Broker ingress to 8081. Without `make`, from this
+directory (with both port-forwards running for the black-box suite):
 
 ```bash
 (cd services && pytest)                                 # unit tests
 (cd services && pytest tests/test_qos.py -k jitter)     # one file, tests matching a name
 
 (cd tests && API_BASE_URL=http://127.0.0.1:8090 \
-  API_HOST_HEADER=measurement-api.default.example.com pytest)
+  API_HOST_HEADER=measurement-api.default.example.com \
+  BROKER_INGRESS_URL=http://127.0.0.1:8081/default/default pytest)   # without it, the error logger test is skipped
 
 (cd bruno && npx --yes @usebruno/cli run --env "Port-forward")
 ```
@@ -113,13 +115,11 @@ its output and a short explanation. Run them against a cluster after `make up`.
 | Section | Evidence | Main commands |
 |---|---|---|
 | Deployment | [`evidence/deployment.md`](evidence/deployment.md) | `make up` on a fresh cluster; `kubectl get ksvc,broker,trigger`, `kubectl get pods`, `kubectl get pvc`; persistence check: `kubectl delete pod -l 'app in (redis,garage)'`, then the same reads again |
-| Workflows A–C | `evidence/workflows.md`, part 1 of [`evidence/raw-object-evidence.md`](evidence/raw-object-evidence.md) | `make test-api`; the three `POST`s with `curl`, then `GET /jobs/<job_id>` until `completed`, and `GET /reports/<report_id>` with and without `?format=csv` |
-| Eventing trace | `evidence/eventing-trace.md` | One Workflow B request, then `kubectl logs -l serving.knative.dev/service=<function> -c user-container \| grep <job_id>` for the storage, analytics and report functions |
+| Workflows A–C | [`evidence/workflows.md`](evidence/workflows.md), part 1 of [`evidence/raw-object-evidence.md`](evidence/raw-object-evidence.md) | `make test-api`; the three `POST`s with `curl`, then `GET /jobs/<job_id>` until `completed`, and `GET /reports/<report_id>` with and without `?format=csv` |
+| Eventing trace | [`evidence/eventing-trace.md`](evidence/eventing-trace.md) | One Workflow B request, then `kubectl logs -l serving.knative.dev/service=<function> -c user-container \| grep <job_id>` for the storage, analytics and report functions |
 | Garage and Redis | [`evidence/garage-and-redis.md`](evidence/garage-and-redis.md) | `MSYS_NO_PATHCONV=1 kubectl exec deploy/garage -- /garage bucket list`; an object download through `kubectl port-forward svc/garage 3900:3900`; `kubectl exec deploy/redis -- redis-cli KEYS 'job:*'` and `HGETALL` |
-| Idempotency | `evidence/idempotency.md`, part 2 of [`evidence/raw-object-evidence.md`](evidence/raw-object-evidence.md) | The same CloudEvent sent twice to the Broker through `kubectl port-forward -n knative-eventing svc/broker-ingress`, then one object and one report per measurement |
-| Scale-to-zero and cold start | `evidence/scale-to-zero.md` | `kubectl get pods -w` until the function pods are gone (60–90 s idle), then `curl -w '%{time_total}'` on `/health` cold and warm, and one Workflow B from zero |
-
-Evidence files without a link are still being written.
+| Idempotency | [`evidence/idempotency.md`](evidence/idempotency.md), part 2 of [`evidence/raw-object-evidence.md`](evidence/raw-object-evidence.md) | The same CloudEvent sent twice to the Broker through `kubectl port-forward -n knative-eventing svc/broker-ingress`, with `scripts/replay_event.py`, then one object and one report per measurement |
+| Scale-to-zero and cold start | [`evidence/scale-to-zero.md`](evidence/scale-to-zero.md) | `kubectl get pods -w` until the function pods are gone (60–90 s idle), then `curl -w '%{time_total}'` on `/health` cold and warm, and one Workflow B from zero |
 
 ## Repository Layout
 
@@ -132,6 +132,6 @@ Evidence files without a link are still being written.
 | `bruno/` | Bruno collection |
 | `k8s/` | ConfigMap, Secrets, Garage, Redis |
 | `knative/` | Broker, Triggers, one Knative Service per service, platform conventions |
-| `scripts/` | Knative install, image build and load, simulator |
+| `scripts/` | Knative install, image build and load, simulator, event replay |
 | `docs/` | Contract decisions, component sections, report |
 | `evidence/` | Evidence for the six test sections |
