@@ -4,7 +4,7 @@ Evidence collected against the live Minikube + Knative cluster in **command**, *
 
 ---
 
-## 1. Raw Measurement Download for the Workflows A–C Section (`#178`)
+## Raw Measurement Download from Garage (Workflow A)
 
 **Command:**
 
@@ -89,7 +89,7 @@ After submitting a Workflow A measurement, `measurement-api` immediately answers
 
 ---
 
-## 2. Raw-Object Part of the Idempotency Test (`#186`)
+## Raw Object after a Replayed `measurement.created`
 
 **Command:**
 

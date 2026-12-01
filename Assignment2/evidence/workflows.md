@@ -54,7 +54,7 @@ poll() {
 
 ## 1. Workflow A: store only
 
-**Source:** `evidence/raw-object-evidence.md` §1 (Sebastian), run on 26 Nov 2026 against the full cluster. Reproduced here in short; the full commands, the Garage download and the object ETag are in that file.
+**Source:** `evidence/raw-object-evidence.md`, first part (Sebastian), run on 26 Nov 2026 against the full cluster. Reproduced here in short; the full commands, the Garage download and the object ETag are in that file.
 
 **Command:**
 

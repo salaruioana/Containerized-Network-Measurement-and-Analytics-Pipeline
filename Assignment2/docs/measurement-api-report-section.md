@@ -91,7 +91,7 @@ INFO measurement-api: Accepted job_id=job-9cb67f93712c4bb8a16e17d012a8dab8 measu
 
 **Workflows A–C**: `evidence/workflows.md`.
 
-- Workflow A: captured on the full cluster (26 Nov, `evidence/raw-object-evidence.md` §1, summarized in `evidence/workflows.md` §1): `202 queued`, then `completed` without `report_id`; `GET /measurements/{id}` with `object_path`; the raw object in the `measurements` bucket.
+- Workflow A: captured on the full cluster (26 Nov, `evidence/raw-object-evidence.md`, first part, summarized in `evidence/workflows.md` §1): `202 queued`, then `completed` without `report_id`; `GET /measurements/{id}` with `object_path`; the raw object in the `measurements` bucket.
 
 - Workflow B: captured on the full cluster (30 Nov, `evidence/eventing-trace.md`, summarized in `evidence/workflows.md` §2): `202 queued`, then `stored`, `analyzed` and `completed` in the function logs; the job's `result` with average 17.4 ms, max 45, `anomaly_detected: true`, `quality: critical`. The API's `Accepted … event_id=c6524e61…` line matches the storage function's receive line for the same event ID.
 
