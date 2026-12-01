@@ -230,7 +230,6 @@ in `evidence/` comes from our own runs on our cluster, and every member can expl
   from the logs of the API, storage and the Broker ingress, and the timeout fix; drafts of the
   README, of sections of the report, which were checked against the manifests, the code and the measured outputs.
 
-> **Open:** one line for each person on their use of AI.
 - **Report Function and Error Logger Function (Ioana Salaru, ChatGPT):** AI assistance was used to discuss implementation details, debug issues, design and refine unit and integration tests, and prepare the documentation. All suggested changes were reviewed, implemented, and tested by the author.
 - **Analytics Function and events module (Attila Léhárt, Claude Code):** I used AI to help refine the code and tests of qos.py, the analytics handler and events.py, and reviewed and tested every change myself. It drafted the Analytics section of the report, which I checked against qos.py, the handler and state.py. It drafted evidence/eventing-trace.md and evidence/scale-to-zero.md. I ran the commands on our cluster myself and put my outputs into them.
 - **Measurement API (Yaron Rüger, Claude Code):** a read-only check of the template and the shared helpers before coding; drafts of the request models, the error handlers, the three POST workflows with the job rollback, the GET endpoints with the report join and CSV, the Knative manifest and the unit tests, which I reviewed, changed where I disagreed and verified by breaking the code on purpose until a test failed; drafts of `docs/api-convention.md`.
